@@ -50,6 +50,6 @@ jobs:
             -d dist \
             --nojekyll \
             --silent \
-            -u "github-actions[bot] <github-actions[bot]@users.noreply.github.com>" \
+            -u "GitHub Actions <actions@github.com>" \
             -r "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
             -m "Deploy ${GITHUB_SHA::7}"
