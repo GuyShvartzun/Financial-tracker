@@ -1,13 +1,15 @@
 // Service Worker for Financial Tracker PWA
-const CACHE_NAME = 'fin-tracker-shell-v2';
+const CACHE_NAME = 'fin-tracker-shell-v3';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest',
-  './icons/favicon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png'
+  './manifest.webmanifest?v=3',
+  './icons/favicon.svg?v=3',
+  './icons/apple-touch-icon.png?v=3',
+  './icons/icon-192.png?v=3',
+  './icons/icon-512.png?v=3',
+  './icons/icon-maskable-512.png?v=3'
 ];
 
 // Install: precache app shell
