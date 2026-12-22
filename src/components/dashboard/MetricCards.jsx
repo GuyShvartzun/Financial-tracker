@@ -1,6 +1,6 @@
 import React from 'react';
 import { TrendingUp, Wallet, Coins, Scale, ArrowUpRight, ArrowDownRight } from 'lucide-react';
-import { fmtCurrency, fmtPct, SUPPORTED_CURRENCIES } from '../../utils/formatters';
+import { fmtCurrency, fmtPct } from '../../utils/formatters';
 import { usePrivacy } from '../../context/PrivacyContext';
 import AnimatedCounter from '../common/AnimatedCounter';
 
@@ -15,8 +15,8 @@ export default function MetricCards({
 }) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
-  const liquidityRatio = netWorth ? (liquid / netWorth) * 100 : 0;
-  const curSymbol = SUPPORTED_CURRENCIES[currency]?.symbol || '₪';
+  const grossAssets = Math.max(0, liquid || 0) + Math.max(0, nonLiquid || 0);
+  const liquidityRatio = grossAssets > 0 ? Math.max(0, Math.min(100, ((liquid || 0) / grossAssets) * 100)) : 0;
   const currFormatter = (val) => fmtCurrency(val, currency, isPrivacyMode);
 
   return (
@@ -36,12 +36,14 @@ export default function MetricCards({
         <div className="mt-2.5 text-xs text-stone-600 dark:text-stone-300 flex items-center gap-1.5 flex-wrap">
           <span className="text-stone-500 dark:text-stone-400 text-[11px]">צמיחה מתחילת מעקב:</span>
           <span className={`font-black flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] privacy-blur ${
-            growthPct < 0 
+            isPrivacyMode
+              ? 'text-stone-500 bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700'
+              : growthPct < 0 
               ? 'text-[#C62828] bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/40' 
               : 'text-[#2E7D32] bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/40'
           }`}>
-            {growthPct < 0 ? <ArrowDownRight className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />}
-            <span>{growthPct < 0 ? fmtPct(growthPct, isPrivacyMode) : (growthPct > 0 ? `+${fmtPct(growthPct, isPrivacyMode)}` : fmtPct(growthPct, isPrivacyMode))}</span>
+            {!isPrivacyMode && (growthPct < 0 ? <ArrowDownRight className="w-3 h-3" /> : <ArrowUpRight className="w-3 h-3" />)}
+            <span>{isPrivacyMode ? fmtPct(growthPct, true) : (growthPct > 0 ? `+${fmtPct(growthPct, false)}` : fmtPct(growthPct, false))}</span>
           </span>
         </div>
       </div>

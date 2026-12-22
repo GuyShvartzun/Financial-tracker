@@ -31,12 +31,17 @@ export default function DashboardModule({
   return (
     <div className="space-y-6 font-sans">
       {/* Sub navigation: משותף, אישי, תקציב */}
-      <div className={`grid gap-2 bg-[#FFFFFF] p-1.5 sm:p-2 rounded-2xl border border-[#E8E2D8] shadow-xs ${
-        isSingleMember ? 'grid-cols-2' : 'grid-cols-3'
-      }`}>
+      <div
+        role="group"
+        aria-label="תצוגות דשבורד"
+        className={`grid gap-2 bg-[#FFFFFF] p-1.5 sm:p-2 rounded-2xl border border-[#E8E2D8] shadow-xs ${
+          isSingleMember ? 'grid-cols-2' : 'grid-cols-3'
+        }`}
+      >
         {!isSingleMember && (
           <button
             type="button"
+            aria-pressed={activeSub === 'shared'}
             onClick={() => setSub('shared')}
             className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm transition border cursor-pointer flex items-center justify-center gap-2 ${
               activeSub === 'shared' 
@@ -50,6 +55,7 @@ export default function DashboardModule({
         )}
         <button
           type="button"
+          aria-pressed={activeSub === 'personal'}
           onClick={() => setSub('personal')}
           className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm transition border cursor-pointer flex items-center justify-center gap-2 ${
             activeSub === 'personal' 
@@ -62,6 +68,7 @@ export default function DashboardModule({
         </button>
         <button
           type="button"
+          aria-pressed={activeSub === 'budget'}
           onClick={() => setSub('budget')}
           className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm transition border cursor-pointer flex items-center justify-center gap-2 ${
             activeSub === 'budget' 
@@ -75,13 +82,14 @@ export default function DashboardModule({
       </div>
 
       {/* Sub-view Content with smooth tab transition */}
-      <div key={activeSub} className="animate-fade-in space-y-6">
+      <div className="animate-fade-in space-y-6">
         {activeSub === 'shared' && !isSingleMember && (
           <SharedDashboard
             roomStats={roomStats}
             budgetTotals={budgetTotals}
             isPrivacyMode={isPrivacyMode}
             roomCurrency={roomCurrency}
+            rates={rates}
           />
         )}
 

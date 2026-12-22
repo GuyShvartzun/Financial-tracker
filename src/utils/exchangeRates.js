@@ -46,7 +46,7 @@ export const HISTORICAL_BOI_RATES = {
 export function getEndOfMonthDate(monthStr) {
   if (!monthStr || !monthStr.includes('/')) return null;
   const [mm, yyyy] = monthStr.split('/').map(n => parseInt(n, 10));
-  if (!mm || !yyyy) return null;
+  if (!mm || !yyyy || mm < 1 || mm > 12) return null;
   // Day 0 of next month is the last calendar day of this month
   const lastDay = new Date(yyyy, mm, 0).getDate();
   const padMonth = String(mm).padStart(2, '0');
@@ -60,6 +60,7 @@ export function getEndOfMonthDate(monthStr) {
 export function isCurrentOrFutureMonth(monthStr) {
   if (!monthStr || !monthStr.includes('/')) return false;
   const [mm, yyyy] = monthStr.split('/').map(n => parseInt(n, 10));
+  if (!mm || !yyyy || mm < 1 || mm > 12) return false;
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
@@ -76,7 +77,8 @@ export function getCachedRatesForMonth(monthStr) {
   if (!monthStr) return DEFAULT_EXCHANGE_RATES;
 
   if (memoryRatesCache.has(monthStr)) {
-    return memoryRatesCache.get(monthStr);
+    const entry = memoryRatesCache.get(monthStr);
+    return entry?.rates || entry;
   }
 
   try {
@@ -84,7 +86,11 @@ export function getCachedRatesForMonth(monthStr) {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed?.rates?.USD && parsed?.rates?.EUR) {
-        memoryRatesCache.set(monthStr, parsed.rates);
+        memoryRatesCache.set(monthStr, {
+          rates: parsed.rates,
+          timestamp: parsed.timestamp || 0,
+          isFinal: parsed.isFinal
+        });
         return parsed.rates;
       }
     }
@@ -114,9 +120,14 @@ export async function fetchRatesForMonth(monthStr) {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(`fin_tracker_fx_${monthStr}`) : null;
     if (raw) {
       const parsed = JSON.parse(raw);
-      const isExpired = isFutureOrCurrent && parsed.timestamp && (Date.now() - parsed.timestamp > 2 * 60 * 60 * 1000);
-      if (parsed?.rates?.USD && parsed?.rates?.EUR && !isExpired) {
-        memoryRatesCache.set(monthStr, parsed.rates);
+      const isLiveExpired = isFutureOrCurrent && parsed.timestamp && (Date.now() - parsed.timestamp > 2 * 60 * 60 * 1000);
+      const needsFinalRate = !isFutureOrCurrent && parsed.isFinal === false;
+      if (parsed?.rates?.USD && parsed?.rates?.EUR && !isLiveExpired && !needsFinalRate) {
+        memoryRatesCache.set(monthStr, {
+          rates: parsed.rates,
+          timestamp: parsed.timestamp || Date.now(),
+          isFinal: parsed.isFinal ?? !isFutureOrCurrent
+        });
         return parsed.rates;
       }
     }
@@ -142,14 +153,16 @@ export async function fetchRatesForMonth(monthStr) {
         ILS: 1
       };
 
-      memoryRatesCache.set(monthStr, rates);
+      const isFinal = !isFutureOrCurrent;
+      memoryRatesCache.set(monthStr, { rates, timestamp: Date.now(), isFinal });
 
       try {
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem(`fin_tracker_fx_${monthStr}`, JSON.stringify({
             rates,
             timestamp: Date.now(),
-            date: data.date
+            date: data.date,
+            isFinal
           }));
         }
       } catch (err) {

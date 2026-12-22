@@ -1,25 +1,56 @@
 import React, { useState } from 'react';
 import { CBS_AGE_DATA } from '../../constants/cbsData';
-import { fmtILS } from '../../utils/formatters';
+import { fmtCurrency } from '../../utils/formatters';
+import { convertCurrency, DEFAULT_EXCHANGE_RATES } from '../../utils/calculations';
 import { usePrivacy } from '../../context/PrivacyContext';
 
-export default function DemographicBox({ netWorth, liquid, nonLiquid, isCouple, label, isPrivacyMode: propPrivacy }) {
+export default function DemographicBox({
+  netWorth,
+  liquid,
+  nonLiquid,
+  isCouple,
+  label,
+  isPrivacyMode: propPrivacy,
+  roomCurrency = 'ILS',
+  rates = DEFAULT_EXCHANGE_RATES
+}) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
   const [selectedAgeBracket, setSelectedAgeBracket] = useState('20-29');
 
   const dataset = isCouple ? CBS_AGE_DATA.couple : CBS_AGE_DATA.single;
-  const data = dataset[selectedAgeBracket] || dataset['20-29'];
+  const rawData = dataset[selectedAgeBracket] || dataset['20-29'];
 
-  const calcPercentile = (userVal, avgVal) => {
-    if (!avgVal) return 50;
-    let p = Math.round((userVal / avgVal) * 50);
-    return Math.min(Math.max(p, 5), 99);
+  // Convert ILS-denominated CBS benchmarks into the room's active display currency
+  const toRoomCur = (ilsVal) => convertCurrency(ilsVal, 'ILS', roomCurrency, rates);
+  const data = {
+    avgTotal: toRoomCur(rawData.avgTotal),
+    medianTotal: toRoomCur(rawData.medianTotal),
+    avgLiquid: toRoomCur(rawData.avgLiquid),
+    medianLiquid: toRoomCur(rawData.medianLiquid),
+    avgNonLiquid: toRoomCur(rawData.avgNonLiquid),
+    medianNonLiquid: toRoomCur(rawData.medianNonLiquid)
   };
 
-  const pTotal = calcPercentile(netWorth, data.avgTotal);
-  const pLiquid = calcPercentile(liquid, data.avgLiquid);
-  const pNonLiquid = calcPercentile(nonLiquid, data.avgNonLiquid);
+  // Anchor the 50th percentile at the national median (not the mean)
+  const calcPercentile = (userVal, medianVal, avgVal) => {
+    const val = Number(userVal) || 0;
+    const med = Number(medianVal) || Number(avgVal) || 0;
+    if (!med || med <= 0) return 50;
+    if (val <= 0) return 5;
+    if (val <= med) {
+      return Math.min(50, Math.max(5, Math.round(5 + (val / med) * 45)));
+    }
+    const upperAnchor = Math.max(med * 2.5, (Number(avgVal) || med) * 2);
+    const ratioAbove = (val - med) / Math.max(1, upperAnchor - med);
+    return Math.min(99, Math.max(50, Math.round(50 + ratioAbove * 49)));
+  };
+
+  const pTotal = calcPercentile(netWorth, data.medianTotal, data.avgTotal);
+  const pLiquid = calcPercentile(liquid, data.medianLiquid, data.avgLiquid);
+  const pNonLiquid = calcPercentile(nonLiquid, data.medianNonLiquid, data.avgNonLiquid);
+
+  const fmt = (v) => fmtCurrency(v, roomCurrency, isPrivacyMode);
 
   return (
     <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-5 sm:p-6 rounded-2xl shadow-xs space-y-4">
@@ -31,9 +62,12 @@ export default function DemographicBox({ netWorth, liquid, nonLiquid, isCouple, 
           </span>
         </div>
 
-        <div className="flex items-center gap-2 privacy-blur">
-          <span className="text-xs text-stone-600 font-bold">קבוצת גיל:</span>
+        <div className="flex items-center gap-2">
+          <label htmlFor={`age-bracket-${isCouple ? 'couple' : 'single'}`} className="text-xs text-stone-600 font-bold">
+            קבוצת גיל:
+          </label>
           <select
+            id={`age-bracket-${isCouple ? 'couple' : 'single'}`}
             value={selectedAgeBracket}
             disabled={isPrivacyMode}
             onChange={(e) => setSelectedAgeBracket(e.target.value)}
@@ -49,62 +83,62 @@ export default function DemographicBox({ netWorth, liquid, nonLiquid, isCouple, 
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs privacy-blur">
-        <div className="bg-[#FAF7F2] p-4 rounded-xl border border-[#C8E6C9] space-y-2 privacy-blur">
+        <div className="bg-[#FAF7F2] p-4 rounded-xl border border-[#C8E6C9] space-y-2">
           <div className="flex justify-between items-center border-b border-[#E8E2D8] pb-2">
             <span className="font-bold text-stone-900">סך הון כולל נטו</span>
-            <span className="text-[10px] bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9] px-2 py-0.5 rounded-md font-bold privacy-blur">
+            <span className="text-[10px] bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9] px-2 py-0.5 rounded-md font-bold">
               {isPrivacyMode ? 'אחוזון ••%' : `אחוזון ${pTotal}%`}
             </span>
           </div>
-          <div className="text-lg font-black text-[#2E7D32] privacy-blur">{fmtILS(netWorth, isPrivacyMode)}</div>
+          <div className="text-lg font-black text-[#2E7D32]">{fmt(netWorth)}</div>
           <div className="space-y-1 text-[11px] text-stone-600 pt-1">
             <div className="flex justify-between">
               <span>ממוצע ארצי:</span>
-              <strong className="text-stone-900 privacy-blur">{fmtILS(data.avgTotal, isPrivacyMode)}</strong>
+              <strong className="text-stone-900">{fmt(data.avgTotal)}</strong>
             </div>
             <div className="flex justify-between">
               <span>חציון ארצי:</span>
-              <strong className="text-stone-700 privacy-blur">{fmtILS(data.medianTotal, isPrivacyMode)}</strong>
+              <strong className="text-stone-700">{fmt(data.medianTotal)}</strong>
             </div>
           </div>
         </div>
 
-        <div className="bg-[#FAF7F2] p-4 rounded-xl border border-[#BBDEFB] space-y-2 privacy-blur">
+        <div className="bg-[#FAF7F2] p-4 rounded-xl border border-[#BBDEFB] space-y-2">
           <div className="flex justify-between items-center border-b border-[#E8E2D8] pb-2">
             <span className="font-bold text-stone-900">סך הון נזיל</span>
-            <span className="text-[10px] bg-[#E3F2FD] text-[#1976D2] border border-[#BBDEFB] px-2 py-0.5 rounded-md font-bold privacy-blur">
+            <span className="text-[10px] bg-[#E3F2FD] text-[#1976D2] border border-[#BBDEFB] px-2 py-0.5 rounded-md font-bold">
               {isPrivacyMode ? 'אחוזון ••%' : `אחוזון ${pLiquid}%`}
             </span>
           </div>
-          <div className="text-lg font-black text-[#1976D2] privacy-blur">{fmtILS(liquid, isPrivacyMode)}</div>
+          <div className="text-lg font-black text-[#1976D2]">{fmt(liquid)}</div>
           <div className="space-y-1 text-[11px] text-stone-600 pt-1">
             <div className="flex justify-between">
               <span>ממוצע ארצי:</span>
-              <strong className="text-stone-900 privacy-blur">{fmtILS(data.avgLiquid, isPrivacyMode)}</strong>
+              <strong className="text-stone-900">{fmt(data.avgLiquid)}</strong>
             </div>
             <div className="flex justify-between">
               <span>חציון ארצי:</span>
-              <strong className="text-stone-700 privacy-blur">{fmtILS(data.medianLiquid, isPrivacyMode)}</strong>
+              <strong className="text-stone-700">{fmt(data.medianLiquid)}</strong>
             </div>
           </div>
         </div>
 
-        <div className="bg-[#FAF7F2] p-4 rounded-xl border border-[#E1BEE7] space-y-2 privacy-blur">
+        <div className="bg-[#FAF7F2] p-4 rounded-xl border border-[#E1BEE7] space-y-2">
           <div className="flex justify-between items-center border-b border-[#E8E2D8] pb-2">
             <span className="font-bold text-stone-900">סך הון לא נזיל</span>
-            <span className="text-[10px] bg-[#F3E5F5] text-[#7B1FA2] border border-[#E1BEE7] px-2 py-0.5 rounded-md font-bold privacy-blur">
+            <span className="text-[10px] bg-[#F3E5F5] text-[#7B1FA2] border border-[#E1BEE7] px-2 py-0.5 rounded-md font-bold">
               {isPrivacyMode ? 'אחוזון ••%' : `אחוזון ${pNonLiquid}%`}
             </span>
           </div>
-          <div className="text-lg font-black text-[#7B1FA2] privacy-blur">{fmtILS(nonLiquid, isPrivacyMode)}</div>
+          <div className="text-lg font-black text-[#7B1FA2]">{fmt(nonLiquid)}</div>
           <div className="space-y-1 text-[11px] text-stone-600 pt-1">
             <div className="flex justify-between">
               <span>ממוצע ארצי:</span>
-              <strong className="text-stone-900 privacy-blur">{fmtILS(data.avgNonLiquid, isPrivacyMode)}</strong>
+              <strong className="text-stone-900">{fmt(data.avgNonLiquid)}</strong>
             </div>
             <div className="flex justify-between">
               <span>חציון ארצי:</span>
-              <strong className="text-stone-700 privacy-blur">{fmtILS(data.medianNonLiquid, isPrivacyMode)}</strong>
+              <strong className="text-stone-700">{fmt(data.medianNonLiquid)}</strong>
             </div>
           </div>
         </div>

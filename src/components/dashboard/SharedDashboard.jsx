@@ -6,7 +6,7 @@ import DemographicBox from './DemographicBox';
 import WaterfallChartModule from '../charts/WaterfallChartModule';
 import { usePrivacy } from '../../context/PrivacyContext';
 
-export default function SharedDashboard({ roomStats, budgetTotals, isPrivacyMode: propPrivacy, roomCurrency = 'ILS' }) {
+export default function SharedDashboard({ roomStats, budgetTotals, isPrivacyMode: propPrivacy, roomCurrency = 'ILS', rates }) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
 
@@ -41,7 +41,7 @@ export default function SharedDashboard({ roomStats, budgetTotals, isPrivacyMode
         />
 
         <div className="lg:col-span-2">
-          <WaterfallChartModule budgetTotals={budgetTotals} isPrivacyMode={isPrivacyMode} />
+          <WaterfallChartModule budgetTotals={budgetTotals} isPrivacyMode={isPrivacyMode} roomCurrency={roomCurrency} />
         </div>
       </div>
 
@@ -52,6 +52,8 @@ export default function SharedDashboard({ roomStats, budgetTotals, isPrivacyMode
         isCouple={true} 
         label="השוואה דמוגרפית לזוג מול נתוני הלמ״ס"
         isPrivacyMode={isPrivacyMode}
+        roomCurrency={roomCurrency}
+        rates={rates}
       />
     </div>
   );

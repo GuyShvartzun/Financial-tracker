@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Landmark } from 'lucide-react';
 import { PENSION_TRACKS } from '../../constants/pensionTracks';
-import { getDynamicHistoricalReturn, getAccountTotalsForMonth, getLatestExistingMonth } from '../../utils/calculations';
-import { fmtILS } from '../../utils/formatters';
+import { getDynamicHistoricalReturn, getAccountTotalsForMonth, getLatestExistingMonth, DEFAULT_EXCHANGE_RATES } from '../../utils/calculations';
+import { calculatePensionSimulation } from '../../utils/calculators/pensionEngine';
+import { fmtCurrency } from '../../utils/formatters';
 import { usePrivacy } from '../../context/PrivacyContext';
 
 const DEFAULT_PENSION = {
@@ -20,24 +21,26 @@ const DEFAULT_PENSION = {
 };
 
 export default function PensionCalculator({
-  calculatorsData,
+  calculatorsData = {},
   onUpdateData,
-  accounts,
-  selectedMonth,
+  accounts = [],
+  selectedMonth = '',
   monthsList = [],
   users = [],
   isSingleMember = false,
   activeUserId = '',
-  isPrivacyMode: propPrivacy
+  isPrivacyMode: propPrivacy,
+  roomCurrency = 'ILS',
+  rates = DEFAULT_EXCHANGE_RATES
 }) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
   const effectiveMonth = getLatestExistingMonth(monthsList, accounts, selectedMonth);
   const isSingleUser = isSingleMember || users.length <= 1;
-  const singleUserUid = users[0]?.uid || users[0]?.id || '';
+  const singleUserUid = users[0]?.uid || users[0]?.id || 'single';
   const preferredUid = (activeUserId && users.some(u => (u.uid || u.id) === activeUserId))
     ? activeUserId
-    : (users[0]?.uid || users[0]?.id || '');
+    : (users[0]?.uid || users[0]?.id || 'single');
 
   const [activePensionUser, setActivePensionUser] = useState(isSingleUser ? singleUserUid : preferredUid);
 
@@ -47,71 +50,54 @@ export default function PensionCalculator({
     } else if (!isSingleUser) {
       const target = (activeUserId && users.some(u => (u.uid || u.id) === activeUserId))
         ? activeUserId
-        : (users[0]?.uid || users[0]?.id || '');
+        : (users[0]?.uid || users[0]?.id || 'single');
       if (target && (!activePensionUser || !users.some(u => (u.uid || u.id) === activePensionUser))) {
         setActivePensionUser(target);
       }
     }
   }, [users, activePensionUser, isSingleUser, singleUserUid, activeUserId]);
 
-  const pensionData = calculatorsData.pension?.[activePensionUser] || DEFAULT_PENSION;
+  const fmt = (val) => fmtCurrency(val, roomCurrency, isPrivacyMode);
+  const pensionMap = calculatorsData?.pension || {};
+  const pensionData = pensionMap[activePensionUser] || DEFAULT_PENSION;
+
+  const memberLongMap = useMemo(() => {
+    const map = {};
+    (users || []).forEach(member => {
+      const memberUid = member.uid || member.id;
+      const memberAccs = isSingleUser ? accounts : accounts.filter(a => a.ownerId === memberUid);
+      map[memberUid] = getAccountTotalsForMonth(memberAccs, effectiveMonth, rates, roomCurrency).long;
+    });
+    return map;
+  }, [accounts, users, effectiveMonth, isSingleUser, rates, roomCurrency]);
+
+  const activeUserLong = memberLongMap[activePensionUser] ?? getAccountTotalsForMonth(accounts, effectiveMonth, rates, roomCurrency).long;
 
   const handlePensionChange = (field, value) => {
-    const currentData = calculatorsData.pension?.[activePensionUser] || DEFAULT_PENSION;
+    const currentData = pensionMap[activePensionUser] || DEFAULT_PENSION;
     onUpdateData('pension', {
-      ...calculatorsData.pension,
+      ...pensionMap,
       [activePensionUser]: { ...currentData, [field]: value }
     });
   };
 
-  const remainingYears = Math.max(1, (parseInt(pensionData.retireAge) || 67) - (parseInt(pensionData.currentAge) || 30));
+  const remainingYears = Math.max(0, (parseInt(pensionData.retireAge, 10) || 67) - (parseInt(pensionData.currentAge, 10) || 30));
   const selectedTrack = PENSION_TRACKS.find(t => t.id === pensionData.trackId) || PENSION_TRACKS[0];
-  const dynamicReturn = getDynamicHistoricalReturn(selectedTrack, remainingYears);
+  const dynamicReturn = getDynamicHistoricalReturn(selectedTrack, Math.max(1, remainingYears));
   const nominalReturnRate = pensionData.trackId === 'custom' 
     ? (parseFloat(pensionData.customReturnRate) || 0) 
     : (dynamicReturn ?? selectedTrack.base10);
 
-  const pensionSimulationResult = useMemo(() => {
-    let currentNominalBalance = parseFloat(pensionData.balance) || 0;
-    let monthlyDeposit = parseFloat(pensionData.monthlyDeposit) || 0;
-    let totalNominalDeposited = parseFloat(pensionData.balance) || 0;
-
-    const nominalNetReturnRate = Math.max(0, nominalReturnRate - (parseFloat(pensionData.managementFeeBalance) || 0));
-
-    for (let y = 0; y < remainingYears; y++) {
-      if (y > 0) monthlyDeposit = monthlyDeposit * (1 + (parseFloat(pensionData.annualDepositGrowth) || 0) / 100);
-      for (let m = 0; m < 12; m++) {
-        const netMonthlyDeposit = monthlyDeposit * (1 - (parseFloat(pensionData.managementFeeDeposit) || 0) / 100);
-        totalNominalDeposited += netMonthlyDeposit;
-        const monthlyRate = Math.pow(1 + nominalNetReturnRate / 100, 1 / 12) - 1;
-        currentNominalBalance = (currentNominalBalance + netMonthlyDeposit) * (1 + monthlyRate);
-      }
-    }
-
-    const inflationFactor = Math.pow(1 + (parseFloat(pensionData.annualInflationRate) || 0) / 100, remainingYears);
-    const finalRealBalance = currentNominalBalance / inflationFactor;
-    const totalRealDeposited = totalNominalDeposited / inflationFactor;
-
-    const annuity = parseFloat(pensionData.annuityFactor) || 200;
-    const nominalMonthlyAnnuity = currentNominalBalance / annuity;
-    const realMonthlyAnnuity = finalRealBalance / annuity;
-
-    return {
-      finalNominalBalance: currentNominalBalance,
-      finalRealBalance,
-      totalNominalDeposited,
-      totalRealDeposited,
-      nominalMonthlyAnnuity,
-      realMonthlyAnnuity,
-      years: remainingYears
-    };
-  }, [pensionData, remainingYears, nominalReturnRate]);
+  const pensionSimulationResult = useMemo(
+    () => calculatePensionSimulation(pensionData, nominalReturnRate),
+    [pensionData, nominalReturnRate]
+  );
 
   return (
     <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-4 sm:p-6 rounded-2xl space-y-6 shadow-xs font-sans">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D8] pb-4">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#F3E5F5] text-[#7B1FA2] border border-[#E1BEE7] flex items-center justify-center shrink-0 shadow-2xs">
+          <div className="w-9 h-9 rounded-xl bg-[#F3E5F5] text-[#7B1FA2] border border-[#E1BEE7] flex items-center justify-center shrink-0 shadow-xs">
             <Landmark className="w-5 h-5" />
           </div>
           <div>
@@ -123,8 +109,7 @@ export default function PensionCalculator({
         <div className="flex flex-wrap gap-2">
           {users.map(member => {
             const memberUid = member.uid || member.id;
-            const memberAccs = isSingleUser ? accounts : accounts.filter(a => a.ownerId === memberUid);
-            const totals = getAccountTotalsForMonth(memberAccs, effectiveMonth);
+            const longBalance = memberLongMap[memberUid] || 0;
             const isActive = isSingleUser || activePensionUser === memberUid;
             return (
               <button
@@ -132,23 +117,26 @@ export default function PensionCalculator({
                 type="button"
                 onClick={() => {
                   setActivePensionUser(memberUid);
-                  const currentData = calculatorsData.pension?.[memberUid] || (isSingleUser && Object.values(calculatorsData.pension || {})[0]) || DEFAULT_PENSION;
-                  onUpdateData('pension', {
-                    ...calculatorsData.pension,
-                    [memberUid]: { ...currentData, balance: totals.long || '' }
-                  });
+                  const currentData = pensionMap[memberUid] || (isSingleUser && Object.values(pensionMap)[0]) || DEFAULT_PENSION;
+                  // Non-destructive switch: only pre-fill balance when empty (or explicit single-user pull)
+                  if (isSingleUser || currentData.balance === '' || currentData.balance === undefined) {
+                    onUpdateData('pension', {
+                      ...pensionMap,
+                      [memberUid]: { ...currentData, balance: Math.round(longBalance) || '' }
+                    });
+                  }
                 }}
                 className={`py-2 px-3.5 font-bold text-xs rounded-xl border transition shadow-xs cursor-pointer ${
                   isActive 
                     ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]' 
                     : 'bg-[#FAF7F2] hover:bg-[#F2ECE1] text-stone-700 border-[#DDD6CA]'
                 }`}
-                title={`לחץ למשיכת צבירה פנסיונית עדכנית (${effectiveMonth})`}
+                title={isSingleUser ? `משיכת צבירה פנסיונית עדכנית (${effectiveMonth})` : `מעבר לנתוני ${member.displayName || member.name}`}
               >
                 {isSingleUser ? (
-                  <span>משוך נתוני {member.displayName || member.name} (<span className="privacy-blur">{fmtILS(totals.long, isPrivacyMode)}</span>)</span>
+                  <span>משוך נתוני {member.displayName || member.name} (<span className="privacy-blur">{fmt(longBalance)}</span>)</span>
                 ) : (
-                  <span>עבור לנתוני {member.displayName || member.name} (<span className="privacy-blur">{fmtILS(totals.long, isPrivacyMode)}</span>)</span>
+                  <span>עבור לנתוני {member.displayName || member.name} (<span className="privacy-blur">{fmt(longBalance)}</span>)</span>
                 )}
               </button>
             );
@@ -160,7 +148,17 @@ export default function PensionCalculator({
         <div className="lg:col-span-2 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs text-stone-700 font-bold block mb-1">צבירה פנסיונית קיימת (₪):</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs text-stone-700 font-bold">צבירה פנסיונית קיימת:</label>
+                <button
+                  type="button"
+                  onClick={() => handlePensionChange('balance', Math.round(activeUserLong) || 0)}
+                  className="text-[10px] font-bold text-[#7B1FA2] hover:underline cursor-pointer"
+                  title={`סנכרן מיתרת טווח ארוך (${effectiveMonth})`}
+                >
+                  משוך מהתיק (<span className="privacy-blur">{fmt(activeUserLong)}</span>)
+                </button>
+              </div>
               <input
                 type={isPrivacyMode ? "password" : "number"}
                 step="any"
@@ -320,23 +318,23 @@ export default function PensionCalculator({
                 צבירה משוערת בגיל פרישה (<span className="privacy-blur">{isPrivacyMode ? '••' : (pensionData.retireAge || 67)}</span>) בכוח קנייה של היום:
               </span>
               <div className="text-3xl font-black text-[#7B1FA2] mt-1 tracking-tight privacy-blur">
-                {fmtILS(pensionSimulationResult.finalRealBalance, isPrivacyMode)}
+                {fmt(pensionSimulationResult.finalRealBalance)}
               </div>
               <div className="text-xs font-bold text-stone-500 mt-0.5">
-                (סכום נומינלי: <span className="privacy-blur font-bold">{fmtILS(pensionSimulationResult.finalNominalBalance, isPrivacyMode)}</span>)
+                (סכום נומינלי: <span className="privacy-blur font-bold">{fmt(pensionSimulationResult.finalNominalBalance)}</span>)
               </div>
             </div>
 
             <div className="p-4 bg-[#FFFFFF] rounded-2xl border border-[#C8E6C9] space-y-1 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
-              <span className="text-xs text-stone-500 font-bold block">קצבה חודשית צפויה בפרישה (בכוח קנייה של היום):</span>
+              <span className="text-xs text-stone-500 font-bold block">קצבה חודשית צפויה בפרישה (ברוטו, בכוח קנייה של היום):</span>
               <div className="text-2xl font-black text-[#2E7D32] privacy-blur">
-                {fmtILS(pensionSimulationResult.realMonthlyAnnuity, isPrivacyMode)}
+                {fmt(pensionSimulationResult.realMonthlyAnnuity)}
               </div>
               <div className="text-xs font-bold text-stone-500 mt-0.5">
-                (קצבה נומינלית: <span className="privacy-blur font-bold">{fmtILS(pensionSimulationResult.nominalMonthlyAnnuity, isPrivacyMode)}</span>)
+                (קצבה נומינלית ברוטו: <span className="privacy-blur font-bold">{fmt(pensionSimulationResult.nominalMonthlyAnnuity)}</span>)
               </div>
               <div className="text-[10px] text-stone-400 mt-1 font-bold">
-                לפי מקדם קצבה של <span className="privacy-blur">{isPrivacyMode ? '•••' : (pensionData.annuityFactor || 200)}</span>
+                לפי מקדם קצבה של <span className="privacy-blur">{isPrivacyMode ? '•••' : pensionSimulationResult.annuityFactor}</span> (לפני מס הכנסה / קיבוע זכויות)
               </div>
             </div>
 
@@ -346,21 +344,27 @@ export default function PensionCalculator({
                 <strong className="text-stone-900 privacy-blur">{isPrivacyMode ? '••' : pensionSimulationResult.years} שנים</strong>
               </div>
               <div className="flex justify-between text-stone-700">
-                <span>תשואה היסטורית למסלול (<span className="privacy-blur">{isPrivacyMode ? '••' : remainingYears}</span> שנים):</span>
+                <span>תשואה משוערת למסלול (<span className="privacy-blur">{isPrivacyMode ? '••' : remainingYears}</span> שנים):</span>
                 <strong className="text-[#7B1FA2] privacy-blur">{isPrivacyMode ? '•••%' : `${nominalReturnRate.toFixed(1)}%`}</strong>
               </div>
               <div className="flex justify-between text-stone-700">
                 <span>סה"כ הפקדות מצטברות:</span>
                 <div className="text-left">
-                  <strong className="text-stone-900 privacy-blur">{fmtILS(pensionSimulationResult.totalRealDeposited, isPrivacyMode)}</strong>
-                  <span className="text-[10px] text-stone-500 block">(נומינלי: <span className="privacy-blur">{fmtILS(pensionSimulationResult.totalNominalDeposited, isPrivacyMode)}</span>)</span>
+                  <strong className="text-stone-900 privacy-blur">{fmt(pensionSimulationResult.totalRealDeposited)}</strong>
+                  <span className="text-[10px] text-stone-500 block">(נומינלי: <span className="privacy-blur">{fmt(pensionSimulationResult.totalNominalDeposited)}</span>)</span>
                 </div>
               </div>
+              {pensionSimulationResult.totalFeeDragReal > 0 && (
+                <div className="flex justify-between text-stone-700">
+                  <span>עלות מצטברת של דמי ניהול (בערכי היום):</span>
+                  <strong className="text-[#C62828] privacy-blur">-{fmt(pensionSimulationResult.totalFeeDragReal)}</strong>
+                </div>
+              )}
             </div>
           </div>
 
           <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#E8E2D8] text-[11px] text-stone-500">
-            <strong>מקור והערת ייחוס:</strong> התשואות ההיסטוריות מחושבות באופן דינמי בהתאם לאופק הזמן (<span className="privacy-blur">{isPrivacyMode ? '••' : remainingYears}</span> שנים) ומעובדות מתוך נתוני <em>"פנסיה נט" ו-"גמל נט"</em> מבית <strong>רשות שוק ההון, ביטוח וחיסכון במשרד האוצר</strong>.
+            <strong>הערת ייחוס:</strong> התשואות המשוערות מבוססות על הנחות ממוצעים היסטוריים לפי אופק ההשקעה (<span className="privacy-blur">{isPrivacyMode ? '••' : remainingYears}</span> שנים) ואינן מהוות התחייבות לתשואה עתידית או ייעוץ פנסיוני אישי.
           </div>
         </div>
       </div>

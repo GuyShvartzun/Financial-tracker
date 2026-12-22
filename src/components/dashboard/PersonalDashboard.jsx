@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Wallet, PlusCircle } from 'lucide-react';
+import { Wallet } from 'lucide-react';
 import MetricCards from './MetricCards';
 import GrowthSummaryCards from './GrowthSummaryCards';
 import EmergencyFundCard from './EmergencyFundCard';
@@ -51,6 +51,7 @@ export default function PersonalDashboard({
                 <button
                   key={uUid}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedPersonalUserId(uUid)}
                   className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-bold transition border cursor-pointer ${
                     isSelected
@@ -77,10 +78,10 @@ export default function PersonalDashboard({
       />
 
       <GrowthSummaryCards
-        avgMonthlyTotalGrowth={personalStats.avgMonthlyTotalGrowth}
-        totalGrowthAmount={personalStats.totalGrowthAmount}
-        avgMonthlyLiquidGrowth={personalStats.avgMonthlyLiquidGrowth}
-        liquidGrowthAmount={personalStats.liquidGrowthAmount}
+        avgMonthlyTotalGrowth={personalStats?.avgMonthlyTotalGrowth || 0}
+        totalGrowthAmount={personalStats?.totalGrowthAmount || 0}
+        avgMonthlyLiquidGrowth={personalStats?.avgMonthlyLiquidGrowth || 0}
+        liquidGrowthAmount={personalStats?.liquidGrowthAmount || 0}
         isPrivacyMode={isPrivacyMode}
         currency={roomCurrency}
       />
@@ -88,15 +89,16 @@ export default function PersonalDashboard({
       <PersonalGrowthLineChart 
         userId={selectedPersonalUserId || activeUid} 
         monthsList={monthsList} 
-        currentNetWorth={personalStats?.netWorth || 0}
-        currentLiquid={personalStats?.liquid || 0}
         accounts={accounts}
         isSingleMember={isSingleMember}
         isPrivacyMode={isPrivacyMode}
+        roomCurrency={roomCurrency}
+        rates={rates}
+        selectedMonth={selectedMonth}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <DonutDistributionChart personalStats={personalStats} isPrivacyMode={isPrivacyMode} />
+        <DonutDistributionChart personalStats={personalStats} isPrivacyMode={isPrivacyMode} roomCurrency={roomCurrency} />
 
         <div className="bg-[#FFFFFF] dark:bg-[#1A1D27] border border-[#E8E2D8] dark:border-stone-800 p-4 sm:p-6 rounded-2xl shadow-xs transition-all duration-200">
           <h3 className="text-lg font-bold text-stone-900 dark:text-stone-100 mb-4">
@@ -125,44 +127,51 @@ export default function PersonalDashboard({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E8E2D8] dark:divide-stone-800">
-                    {sortedUserAccs.map(acc => (
-                      <tr key={acc.id} className="hover:bg-[#FAF7F2] dark:hover:bg-stone-800/30 transition-colors">
-                        <td className="py-2.5 px-2 font-bold text-stone-800 dark:text-stone-200">
-                          <div className="flex items-center gap-1.5">
-                            <span>{acc.name}</span>
-                            {acc.flaggedMonths?.[selectedMonth] && (
-                              <span 
-                                className="text-xs shrink-0 cursor-help select-none" 
-                                title={`יתרה עבור חודש ${selectedMonth} סומנה כזמנית/דורשת עדכון`}
-                              >
-                                🚩
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-2">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                            acc.category === 'short' ? 'bg-[#FFE0B2] text-[#E65100] dark:bg-amber-950/40 dark:text-amber-300' :
-                            acc.category === 'medium' ? 'bg-[#BBDEFB] text-[#1976D2] dark:bg-blue-950/40 dark:text-blue-300' :
-                            acc.category === 'long' ? 'bg-[#E1BEE7] text-[#7B1FA2] dark:bg-purple-950/40 dark:text-purple-300' : 'bg-[#FFCDD2] text-[#C62828] dark:bg-red-950/40 dark:text-red-300'
-                          }`}>
-                            {acc.category === 'short' ? 'טווח קצר' : acc.category === 'medium' ? 'טווח בינוני' : acc.category === 'long' ? 'טווח ארוך' : 'התחייבות'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2 text-left font-black text-[#2E7D32] dark:text-emerald-400 privacy-blur">
-                          {normalizeCurrencyCode(acc.currency) !== roomCurrency ? (
-                            <div>
-                              <span>{fmtCurrency(acc.balances?.[selectedMonth] || 0, acc.currency, isPrivacyMode)}</span>
-                              <div className="text-[10px] text-stone-400 dark:text-stone-500 font-normal">
-                                ≈ {fmtCurrency(convertCurrency(acc.balances?.[selectedMonth] || 0, acc.currency || 'ILS', roomCurrency, rates), roomCurrency, isPrivacyMode)}
-                              </div>
+                    {sortedUserAccs.map(acc => {
+                      const isLiability = acc.category === 'liability';
+                      return (
+                        <tr key={acc.id} className="hover:bg-[#FAF7F2] dark:hover:bg-stone-800/30 transition-colors">
+                          <td className="py-2.5 px-2 font-bold text-stone-800 dark:text-stone-200">
+                            <div className="flex items-center gap-1.5">
+                              <span>{acc.name}</span>
+                              {acc.flaggedMonths?.[selectedMonth] && (
+                                <span 
+                                  className="text-xs shrink-0 cursor-help select-none" 
+                                  title={`יתרה עבור חודש ${selectedMonth} סומנה כזמנית/דורשת עדכון`}
+                                >
+                                  🚩
+                                </span>
+                              )}
                             </div>
-                          ) : (
-                            fmtCurrency(acc.balances?.[selectedMonth] || 0, roomCurrency, isPrivacyMode)
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="py-2.5 px-2">
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                              acc.category === 'short' ? 'bg-[#FFE0B2] text-[#E65100] dark:bg-amber-950/40 dark:text-amber-300' :
+                              acc.category === 'medium' ? 'bg-[#BBDEFB] text-[#1976D2] dark:bg-blue-950/40 dark:text-blue-300' :
+                              acc.category === 'long' ? 'bg-[#E1BEE7] text-[#7B1FA2] dark:bg-purple-950/40 dark:text-purple-300' : 'bg-[#FFCDD2] text-[#C62828] dark:bg-red-950/40 dark:text-red-300'
+                            }`}>
+                              {acc.category === 'short' ? 'טווח קצר' : acc.category === 'medium' ? 'טווח בינוני' : acc.category === 'long' ? 'טווח ארוך' : 'התחייבות'}
+                            </span>
+                          </td>
+                          <td className={`py-2.5 px-2 text-left font-black privacy-blur ${
+                            isLiability
+                              ? 'text-[#C62828] dark:text-red-400'
+                              : 'text-[#2E7D32] dark:text-emerald-400'
+                          }`}>
+                            {normalizeCurrencyCode(acc.currency) !== roomCurrency ? (
+                              <div>
+                                <span>{fmtCurrency(acc.balances?.[selectedMonth] || 0, acc.currency, isPrivacyMode)}</span>
+                                <div className="text-[10px] text-stone-400 dark:text-stone-500 font-normal">
+                                  ≈ {fmtCurrency(convertCurrency(acc.balances?.[selectedMonth] || 0, acc.currency || 'ILS', roomCurrency, rates), roomCurrency, isPrivacyMode)}
+                                </div>
+                              </div>
+                            ) : (
+                              fmtCurrency(acc.balances?.[selectedMonth] || 0, roomCurrency, isPrivacyMode)
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -182,21 +191,23 @@ export default function PersonalDashboard({
           />
 
           <div className="lg:col-span-2">
-            <WaterfallChartModule budgetTotals={budgetTotals} isPrivacyMode={isPrivacyMode} />
+            <WaterfallChartModule budgetTotals={budgetTotals} isPrivacyMode={isPrivacyMode} roomCurrency={roomCurrency} />
           </div>
         </div>
       )}
 
       <DemographicBox 
-        netWorth={personalStats.netWorth} 
-        liquid={personalStats.liquid} 
-        nonLiquid={personalStats.long}
+        netWorth={personalStats?.netWorth || 0} 
+        liquid={personalStats?.liquid || 0} 
+        nonLiquid={personalStats?.long || 0}
         isCouple={false}
         label={isSingleMember 
           ? "השוואה דמוגרפית ליחיד מול נתוני הלמ״ס"
           : `השוואה דמוגרפית ליחיד מול נתוני הלמ״ס (${activeUser?.displayName || activeUser?.name || 'פרופיל אישי'})`
         }
         isPrivacyMode={isPrivacyMode}
+        roomCurrency={roomCurrency}
+        rates={rates}
       />
     </div>
   );
