@@ -1,13 +1,17 @@
 export const GEMINI_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-lite'
+  'gemini-4-neon',
+  'gemini-helium',
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-2.5-flash'
 ];
 
 const MODEL_LABELS = {
-  'gemini-2.5-flash': 'Gemini 2.5 Flash',
-  'gemini-2.0-flash': 'Gemini 2.0 Flash',
-  'gemini-2.0-flash-lite': 'Gemini 2.0 Flash Lite'
+  'gemini-4-neon': 'Gemini 4 Neon',
+  'gemini-helium': 'Gemini Helium',
+  'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
+  'gemini-3.8-flash': 'Gemini 3.8 Flash',
+  'gemini-2.5-flash': 'Gemini 2.5 Flash'
 };
 
 let lastUsedModel = GEMINI_MODELS[0];
@@ -70,10 +74,13 @@ export async function callGeminiAPI(userPromptOrContents, systemInstruction = ""
     };
   }
 
-  const timeoutMs = options.timeoutMs || 30000;
+  // Gemini 4 Neon defaults to high thinking; allow 90s for deep financial reports
+  const timeoutMs = options.timeoutMs || 90000;
   let lastError = null;
 
-  for (const model of GEMINI_MODELS) {
+  for (let modelIdx = 0; modelIdx < GEMINI_MODELS.length; modelIdx++) {
+    const model = GEMINI_MODELS[modelIdx];
+    const hasNextFallback = modelIdx < GEMINI_MODELS.length - 1;
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -123,6 +130,17 @@ export async function callGeminiAPI(userPromptOrContents, systemInstruction = ""
             `Gemini API [${model}] HTTP Error [${response.status} ${response.statusText}] (Attempt ${attempt + 1}):\n`,
             errorDetails
           );
+
+          // If a paid-tier model (e.g. gemini-4-neon) rejects a free-tier key with 403, fail over to a free-tier fallback model
+          const isTierRestriction =
+            response.status === 403 &&
+            hasNextFallback &&
+            /free tier|paid tier|billing|not available|permission denied.*model/i.test(errorDetails);
+
+          if (isTierRestriction) {
+            lastError = new Error(`מודל ${model} דורש מסלול משולם. מעבר אוטומטי למודל חלופי.`);
+            break;
+          }
 
           // Unauthorized, invalid key, or bad argument -> stop immediately
           if (response.status === 400 || response.status === 401 || response.status === 403) {

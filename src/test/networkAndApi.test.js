@@ -151,6 +151,39 @@ describe('Gemini API Integration & Network Resilience', () => {
     expect(callCount).toBe(2);
   });
 
+  it('defaults to gemini-4-neon and fails over to free-tier fallback on tier-restricted 403', async () => {
+    expect(GEMINI_MODELS[0]).toBe('gemini-4-neon');
+    expect(GEMINI_MODELS).toContain('gemini-helium');
+
+    saveGeminiApiKey('free-tier-key');
+    let calls = [];
+    global.fetch = vi.fn().mockImplementation((url) => {
+      calls.push(url);
+      if (calls.length === 1) {
+        return Promise.resolve({
+          ok: false,
+          status: 403,
+          statusText: 'Forbidden',
+          json: async () => ({
+            error: { message: 'Model gemini-4-neon is not available on the free tier. Enable billing to access paid tier.' }
+          })
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: 'תשובה מ-Gemini Helium' }] } }]
+        })
+      });
+    });
+
+    const reply = await callGeminiAPI('בדיקת מעבר אוטומטי');
+    expect(reply).toBe('תשובה מ-Gemini Helium');
+    expect(calls[0]).toContain('gemini-4-neon');
+    expect(calls[1]).toContain('gemini-helium');
+  });
+
   it('handles complete network disconnection cleanly', async () => {
     saveGeminiApiKey('test-key');
     global.fetch = vi.fn().mockRejectedValue(new Error('Network disconnected'));
