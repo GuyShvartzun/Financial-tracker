@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../../config/firebase';
 import { deleteRoomFromFirestore, leaveRoomInFirestore } from '../../utils/roomService';
@@ -14,39 +14,22 @@ export default function RoomSettingsModal({
   const [roomName, setRoomName] = useState(currentRoom.name || '');
   const [isUpdatingName, setIsUpdatingName] = useState(false);
   const [nameSuccess, setNameSuccess] = useState(false);
+  const [nameError, setNameError] = useState('');
 
   // Room primary display currency
   const [roomCurrency, setRoomCurrency] = useState(currentRoom.currency || 'ILS');
   const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
   const [currencySuccess, setCurrencySuccess] = useState(false);
-
-  const handleCurrencyChange = async (newCurrency) => {
-    setRoomCurrency(newCurrency);
-    setIsUpdatingCurrency(true);
-    setCurrencySuccess(false);
-    try {
-      if (db && currentRoom?.id) {
-        await updateDoc(doc(db, 'rooms', currentRoom.id), {
-          currency: newCurrency
-        });
-      }
-      if (onUpdateRoom) {
-        onUpdateRoom({ ...currentRoom, currency: newCurrency });
-      }
-      setCurrencySuccess(true);
-      setTimeout(() => setCurrencySuccess(false), 3000);
-    } catch (err) {
-      console.error('Error updating room currency:', err);
-    } finally {
-      setIsUpdatingCurrency(false);
-    }
-  };
+  const [currencyError, setCurrencyError] = useState('');
 
   // Editing member display names locally
   const [editingMemberUid, setEditingMemberUid] = useState(null);
   const [tempDisplayName, setTempDisplayName] = useState('');
   const [isSavingName, setIsSavingName] = useState(false);
   const [memberUpdateSuccess, setMemberUpdateSuccess] = useState('');
+  const [memberActionError, setMemberActionError] = useState('');
+  const [memberToRemoveConfirm, setMemberToRemoveConfirm] = useState(null);
+  const [isRemovingMember, setIsRemovingMember] = useState(false);
 
   // Inviting new members
   const [newMemberName, setNewMemberName] = useState('');
@@ -64,7 +47,70 @@ export default function RoomSettingsModal({
   const [isLeaving, setIsLeaving] = useState(false);
   const [leaveError, setLeaveError] = useState('');
 
+  const timersRef = useRef([]);
+  const scheduleTimeout = (fn, ms) => {
+    const id = setTimeout(() => {
+      timersRef.current = timersRef.current.filter(t => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+    return id;
+  };
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach(clearTimeout);
+      timersRef.current = [];
+    };
+  }, []);
+
+  // Keep local form fields in sync when currentRoom updates remotely
+  useEffect(() => {
+    setRoomName(currentRoom?.name || '');
+  }, [currentRoom?.id, currentRoom?.name]);
+
+  useEffect(() => {
+    setRoomCurrency(currentRoom?.currency || 'ILS');
+  }, [currentRoom?.id, currentRoom?.currency]);
+
+  // Close modal on Escape (unless inline editing a name)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !editingMemberUid && !isDeleting && !isLeaving) {
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editingMemberUid, isDeleting, isLeaving, onClose]);
+
   const isOwner = currentRoom.ownerId === authUser.uid;
+
+  const handleCurrencyChange = async (newCurrency) => {
+    const prevCurrency = roomCurrency;
+    setRoomCurrency(newCurrency);
+    setIsUpdatingCurrency(true);
+    setCurrencySuccess(false);
+    setCurrencyError('');
+    try {
+      if (db && currentRoom?.id) {
+        await updateDoc(doc(db, 'rooms', currentRoom.id), {
+          currency: newCurrency
+        });
+      }
+      if (onUpdateRoom) {
+        onUpdateRoom({ ...currentRoom, currency: newCurrency });
+      }
+      setCurrencySuccess(true);
+      scheduleTimeout(() => setCurrencySuccess(false), 3000);
+    } catch (err) {
+      console.error('Error updating room currency:', err);
+      setRoomCurrency(prevCurrency);
+      setCurrencyError('לא ניתן לעדכן את מטבע החדר. נסה שוב.');
+    } finally {
+      setIsUpdatingCurrency(false);
+    }
+  };
 
   const handleUpdateRoomName = async (e) => {
     e.preventDefault();
@@ -72,6 +118,7 @@ export default function RoomSettingsModal({
 
     setIsUpdatingName(true);
     setNameSuccess(false);
+    setNameError('');
     try {
       await updateDoc(doc(db, 'rooms', currentRoom.id), {
         name: roomName.trim()
@@ -80,9 +127,10 @@ export default function RoomSettingsModal({
       if (onUpdateRoom) {
         onUpdateRoom({ ...currentRoom, name: roomName.trim() });
       }
-      setTimeout(() => setNameSuccess(false), 3000);
+      scheduleTimeout(() => setNameSuccess(false), 3000);
     } catch (err) {
       console.error('Error updating room name:', err);
+      setNameError('שגיאה בעדכון שם החדר. נסה שוב.');
     } finally {
       setIsUpdatingName(false);
     }
@@ -91,6 +139,7 @@ export default function RoomSettingsModal({
   const startEditDisplayName = (member) => {
     setEditingMemberUid(member.uid || member.id);
     setTempDisplayName(member.displayName || member.name || '');
+    setMemberActionError('');
   };
 
   const cancelEditDisplayName = () => {
@@ -104,6 +153,7 @@ export default function RoomSettingsModal({
 
     setIsSavingName(true);
     setMemberUpdateSuccess('');
+    setMemberActionError('');
     try {
       const updatedMembers = (currentRoom.members || []).map(m => {
         if ((m.uid || m.id) === memberUid) {
@@ -130,9 +180,10 @@ export default function RoomSettingsModal({
       setMemberUpdateSuccess(`שם התצוגה עודכן ל-"${trimmed}" בחדר זה`);
       setEditingMemberUid(null);
       setTempDisplayName('');
-      setTimeout(() => setMemberUpdateSuccess(''), 3000);
+      scheduleTimeout(() => setMemberUpdateSuccess(''), 3000);
     } catch (err) {
       console.error('Error saving member display name:', err);
+      setMemberActionError('שגיאה בעדכון שם התצוגה. נסה שוב.');
     } finally {
       setIsSavingName(false);
     }
@@ -156,7 +207,9 @@ export default function RoomSettingsModal({
       return;
     }
 
-    const existingEmails = (currentRoom.memberEmails || currentRoom.members?.map(m => m.email?.toLowerCase()) || []);
+    const existingEmails = (currentRoom.memberEmails || currentRoom.members?.map(m => m.email?.toLowerCase()) || [])
+      .filter(Boolean)
+      .map(em => em.toLowerCase());
     if (existingEmails.includes(email)) {
       setInviteError('משתמש עם כתובת אימייל זו כבר קיים בחדר');
       return;
@@ -164,7 +217,7 @@ export default function RoomSettingsModal({
 
     setIsInviting(true);
     try {
-      const generatedUid = 'u_' + Date.now() + Math.random().toString(36).substr(2, 5);
+      const generatedUid = 'u_' + Date.now() + Math.random().toString(36).slice(2, 7);
       const newMember = {
         id: generatedUid,
         uid: generatedUid,
@@ -193,7 +246,7 @@ export default function RoomSettingsModal({
           memberEmails: updatedEmails
         });
       }
-      setTimeout(() => setInviteSuccess(''), 4000);
+      scheduleTimeout(() => setInviteSuccess(''), 4000);
     } catch (err) {
       console.error('Error inviting member:', err);
       setInviteError('אירעה שגיאה בהוספת החבר. אנא נסה שוב.');
@@ -202,18 +255,24 @@ export default function RoomSettingsModal({
     }
   };
 
-  const handleRemoveMember = async (memberToRemove) => {
+  const handleConfirmRemoveMember = async (memberToRemove) => {
     const memberUid = memberToRemove.uid || memberToRemove.id;
-    if (!isOwner || memberUid === currentRoom.ownerId || memberToRemove.email?.toLowerCase() === currentRoom.ownerEmail?.toLowerCase()) {
+    const memberEmailLower = memberToRemove.email?.toLowerCase();
+    if (!isOwner || memberUid === currentRoom.ownerId || (memberEmailLower && memberEmailLower === currentRoom.ownerEmail?.toLowerCase())) {
       return;
     }
 
-    const confirmRemove = window.confirm(`האם אתה בטוח שברצונך להסיר את ${memberToRemove.displayName || memberToRemove.name} מהחדר?`);
-    if (!confirmRemove) return;
-
+    setIsRemovingMember(true);
+    setMemberActionError('');
     try {
-      const updatedMembers = (currentRoom.members || []).filter(m => (m.uid || m.id) !== memberUid && m.email !== memberToRemove.email);
-      const updatedEmails = (currentRoom.memberEmails || []).filter(e => e !== memberToRemove.email?.toLowerCase());
+      const updatedMembers = (currentRoom.members || []).filter(m => {
+        const mUid = m.uid || m.id;
+        const mEmail = m.email?.toLowerCase();
+        return mUid !== memberUid && (!memberEmailLower || mEmail !== memberEmailLower);
+      });
+      const updatedEmails = (currentRoom.memberEmails || []).filter(
+        e => e?.toLowerCase() !== memberEmailLower
+      );
 
       await updateDoc(doc(db, 'rooms', currentRoom.id), {
         members: updatedMembers,
@@ -227,8 +286,14 @@ export default function RoomSettingsModal({
           memberEmails: updatedEmails
         });
       }
+      setMemberToRemoveConfirm(null);
+      setMemberUpdateSuccess(`החבר "${memberToRemove.displayName || memberToRemove.name}" הוסר מהחדר`);
+      scheduleTimeout(() => setMemberUpdateSuccess(''), 3000);
     } catch (err) {
       console.error('Error removing member:', err);
+      setMemberActionError('אירעה שגיאה בהסרת החבר מהחדר. נסה שוב.');
+    } finally {
+      setIsRemovingMember(false);
     }
   };
 
@@ -267,8 +332,18 @@ export default function RoomSettingsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 font-['Calibri',sans-serif] dir-rtl text-right select-none" dir="rtl">
-      <div className="bg-white rounded-3xl shadow-2xl border border-[#E8E2D8] max-w-xl w-full p-4 sm:p-6 space-y-4 sm:space-y-6 max-h-[90vh] overflow-y-auto overflow-x-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="הגדרות חדר ומשתמשים"
+      onClick={() => !isDeleting && !isLeaving && onClose?.()}
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 font-sans text-right"
+      dir="rtl"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl shadow-2xl border border-[#E8E2D8] max-w-xl w-full p-4 sm:p-6 space-y-4 sm:space-y-6 max-h-[90vh] overflow-y-auto overflow-x-hidden"
+      >
         
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-[#E8E2D8] pb-3">
@@ -280,12 +355,15 @@ export default function RoomSettingsModal({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="text-stone-400 hover:text-stone-600 p-1 text-lg font-bold cursor-pointer"
+            aria-label="סגור חלון הגדרות"
+            className="text-stone-400 hover:text-stone-600 p-1.5 text-lg font-bold cursor-pointer"
           >
             ✕
           </button>
         </div>
+
         {/* End-to-End Encryption Security Status Card */}
         <div className="bg-[#E8F5E9] border border-[#C8E6C9] p-3.5 sm:p-4 rounded-2xl shadow-xs space-y-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -337,13 +415,21 @@ export default function RoomSettingsModal({
             {nameSuccess && (
               <span className="text-xs text-[#2E7D32] font-bold block">שם החדר עודכן בהצלחה!</span>
             )}
+            {nameError && (
+              <span className="text-xs text-[#C62828] font-bold block">{nameError}</span>
+            )}
           </form>
         )}
 
-        {/* Status notification for member name update */}
+        {/* Status notifications for member updates */}
         {memberUpdateSuccess && (
           <div className="p-2.5 bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9] rounded-xl text-xs font-bold text-center">
             {memberUpdateSuccess}
+          </div>
+        )}
+        {memberActionError && (
+          <div className="p-2.5 bg-[#FFEBEE] text-[#C62828] border border-[#FFCDD2] rounded-xl text-xs font-bold text-center">
+            {memberActionError}
           </div>
         )}
 
@@ -358,6 +444,9 @@ export default function RoomSettingsModal({
               <span className="text-xs text-[#2E7D32] font-bold">המטבע עודכן בהצלחה!</span>
             )}
           </div>
+          {currencyError && (
+            <div className="text-xs text-[#C62828] font-bold">{currencyError}</div>
+          )}
           <p className="text-[11px] text-stone-500 leading-relaxed">
             בחר את שער המטבע הראשי לפיו יוצג כל האתר (דשבורדים, סיכומים, כרטיסי מדדים ומחשבונים). יתרות במטבעות אחרים יומרו אוטומטית לפי שער בנק ישראל לסוף החודש המוצג.
           </p>
@@ -403,6 +492,7 @@ export default function RoomSettingsModal({
               const isMemberOwner = memberUid === currentRoom.ownerId || member.email?.toLowerCase() === currentRoom.ownerEmail?.toLowerCase() || member.role === 'owner';
               const canEditName = isCurrentUser || isOwner;
               const isEditing = editingMemberUid === memberUid;
+              const isConfirmingRemove = memberToRemoveConfirm === memberUid;
 
               return (
                 <div
@@ -414,7 +504,7 @@ export default function RoomSettingsModal({
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       {member.photoURL ? (
-                        <img src={member.photoURL} alt="" className="w-9 h-9 rounded-full shadow-xs shrink-0" />
+                        <img src={member.photoURL} alt="" referrerPolicy="no-referrer" className="w-9 h-9 rounded-full shadow-xs shrink-0" />
                       ) : (
                         <div className="w-9 h-9 rounded-full bg-[#81C784] text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
                           {(member.displayName || member.name)?.[0] || 'U'}
@@ -445,20 +535,22 @@ export default function RoomSettingsModal({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {canEditName && !isEditing && (
+                      {canEditName && !isEditing && !isConfirmingRemove && (
                         <button
+                          type="button"
                           onClick={() => startEditDisplayName(member)}
-                          className="text-[11px] font-bold text-stone-600 hover:text-stone-900 bg-white hover:bg-stone-50 px-2.5 py-1 rounded-lg border border-[#DDD6CA] transition cursor-pointer whitespace-nowrap"
+                          className="text-[11px] font-bold text-stone-600 hover:text-stone-900 bg-white hover:bg-stone-50 px-2.5 py-1.5 rounded-lg border border-[#DDD6CA] transition cursor-pointer whitespace-nowrap"
                           title="ערוך שם תצוגה מקומי לחדר זה"
                         >
                           ✏️ ערוך שם
                         </button>
                       )}
 
-                      {isOwner && !isMemberOwner && !isEditing && (
+                      {isOwner && !isMemberOwner && !isEditing && !isConfirmingRemove && (
                         <button
-                          onClick={() => handleRemoveMember(member)}
-                          className="text-[11px] text-[#C62828] hover:bg-[#FFEBEE] border border-[#EF9A9A] font-bold px-2 py-1 rounded-lg transition cursor-pointer whitespace-nowrap"
+                          type="button"
+                          onClick={() => setMemberToRemoveConfirm(memberUid)}
+                          className="text-[11px] text-[#C62828] hover:bg-[#FFEBEE] border border-[#EF9A9A] font-bold px-2.5 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap"
                           title="הסר חבר מהחדר"
                         >
                           הסר
@@ -467,6 +559,33 @@ export default function RoomSettingsModal({
                     </div>
                   </div>
 
+                  {/* Inline Member Remove Confirmation */}
+                  {isConfirmingRemove && (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-2 border-t border-[#FFCDD2] bg-[#FFF5F5] p-2.5 rounded-lg">
+                      <span className="text-xs font-bold text-[#C62828]">
+                        להסיר את {member.displayName || member.name} מהחדר?
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={isRemovingMember}
+                          onClick={() => handleConfirmRemoveMember(member)}
+                          className="flex-1 sm:flex-initial px-3 py-1.5 bg-[#C62828] hover:bg-[#B71C1C] text-white font-bold text-xs rounded-lg transition cursor-pointer disabled:opacity-50"
+                        >
+                          {isRemovingMember ? 'מסיר...' : 'כן, הסר'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isRemovingMember}
+                          onClick={() => setMemberToRemoveConfirm(null)}
+                          className="flex-1 sm:flex-initial px-2.5 py-1.5 bg-white hover:bg-stone-100 text-stone-700 font-bold text-xs rounded-lg border border-[#DDD6CA] transition cursor-pointer"
+                        >
+                          ביטול
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Inline Display Name Edit Form */}
                   {isEditing && (
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-[#E8E2D8] mt-1">
@@ -474,12 +593,22 @@ export default function RoomSettingsModal({
                         type="text"
                         value={tempDisplayName}
                         onChange={(e) => setTempDisplayName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleSaveDisplayName(memberUid);
+                          } else if (e.key === 'Escape') {
+                            e.stopPropagation();
+                            cancelEditDisplayName();
+                          }
+                        }}
                         placeholder="שם תצוגה מקומי בחדר"
                         className="w-full sm:flex-1 min-w-0 bg-white border border-[#4A90E2] text-stone-900 font-bold text-xs rounded-lg px-2.5 py-2 sm:py-1.5 outline-none focus:ring-1 focus:ring-[#4A90E2]"
                         autoFocus
                       />
                       <div className="flex items-center gap-1.5 shrink-0 justify-end">
                         <button
+                          type="button"
                           onClick={() => handleSaveDisplayName(memberUid)}
                           disabled={isSavingName || !tempDisplayName.trim()}
                           className="flex-1 sm:flex-initial px-3 py-2 sm:py-1.5 bg-[#2E7D32] hover:bg-[#1B5E20] text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer disabled:opacity-50 whitespace-nowrap text-center"
@@ -487,6 +616,7 @@ export default function RoomSettingsModal({
                           {isSavingName ? 'שומר...' : 'שמור'}
                         </button>
                         <button
+                          type="button"
                           onClick={cancelEditDisplayName}
                           className="flex-1 sm:flex-initial px-2.5 py-2 sm:py-1.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs rounded-lg transition cursor-pointer whitespace-nowrap text-center"
                         >

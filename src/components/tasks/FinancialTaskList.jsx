@@ -10,8 +10,10 @@ import {
   Check, 
   X, 
   Search,
-  ListTodo
+  ListTodo,
+  AlertCircle
 } from 'lucide-react';
+import { usePrivacy } from '../../context/PrivacyContext';
 
 export const TASK_PRIORITIES = [
   { id: 'high', label: 'עדיפות גבוהה', badge: 'bg-red-50 text-red-700 border-red-200' },
@@ -19,12 +21,44 @@ export const TASK_PRIORITIES = [
   { id: 'low', label: 'עדיפות נמוכה', badge: 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]' },
 ];
 
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const IL_DATE_REGEX = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+
+function toIsoDate(dateStr) {
+  if (!dateStr) return null;
+  if (ISO_DATE_REGEX.test(dateStr)) return dateStr;
+  const match = dateStr.match(IL_DATE_REGEX);
+  if (match) return `${match[3]}-${match[2]}-${match[1]}`;
+  return null;
+}
+
+function isTaskOverdue(targetDate, completed) {
+  if (completed || !targetDate) return false;
+  const iso = toIsoDate(targetDate);
+  if (!iso) return false;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  return iso < todayIso;
+}
+
+function formatTargetDateLabel(dateStr) {
+  if (!dateStr) return '';
+  if (ISO_DATE_REGEX.test(dateStr)) {
+    const [yyyy, mm, dd] = dateStr.split('-');
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  return dateStr;
+}
+
 export default function FinancialTaskList({
   tasks = [],
   onUpdateTasks,
   users = [],
-  selectedMonth = '08/2026'
+  selectedMonth = '08/2026',
+  isPrivacyMode: propPrivacy
 }) {
+  const { isPrivacyMode: contextPrivacy } = usePrivacy();
+  const isPrivacyMode = propPrivacy ?? contextPrivacy;
+
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'completed'
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -52,7 +86,7 @@ export default function FinancialTaskList({
     return tasks.filter(task => {
       if (statusFilter === 'pending' && task.completed) return false;
       if (statusFilter === 'completed' && !task.completed) return false;
-      if (priorityFilter !== 'all' && task.priority !== priorityFilter) return false;
+      if (priorityFilter !== 'all' && (task.priority || 'medium') !== priorityFilter) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchTitle = (task.title || '').toLowerCase().includes(q);
@@ -108,6 +142,22 @@ export default function FinancialTaskList({
     setShowAddForm(false);
   };
 
+  const handleNewTaskClick = () => {
+    if (showAddForm && !editingTaskId) {
+      handleResetForm();
+    } else {
+      setFormData({
+        title: '',
+        description: '',
+        priority: 'medium',
+        assignedTo: '',
+        targetDate: ''
+      });
+      setEditingTaskId(null);
+      setShowAddForm(true);
+    }
+  };
+
   const handleSaveForm = (e) => {
     e?.preventDefault();
     if (!formData.title.trim()) return;
@@ -144,6 +194,8 @@ export default function FinancialTaskList({
     handleResetForm();
   };
 
+  const hasActiveFilters = statusFilter !== 'all' || priorityFilter !== 'all' || Boolean(searchQuery);
+
   return (
     <div className="space-y-6">
       {/* Top Header & Summary Stats */}
@@ -164,10 +216,7 @@ export default function FinancialTaskList({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                handleResetForm();
-                setShowAddForm(!showAddForm);
-              }}
+              onClick={handleNewTaskClick}
               className="bg-[#E8F5E9] hover:bg-[#C8E6C9] text-[#2E7D32] border border-[#A5D6A7] font-bold px-3.5 py-2 rounded-xl text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -250,7 +299,8 @@ export default function FinancialTaskList({
             <button
               type="button"
               onClick={handleResetForm}
-              className="text-stone-400 hover:text-stone-700 p-1 rounded-lg transition"
+              className="text-stone-400 hover:text-stone-700 p-1 rounded-lg transition cursor-pointer"
+              aria-label="סגור טופס משימה"
             >
               <X className="w-4 h-4" />
             </button>
@@ -322,13 +372,34 @@ export default function FinancialTaskList({
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   תאריך יעד
                 </label>
-                <input
-                  type="text"
-                  placeholder="תאריך מבוקש"
-                  value={formData.targetDate}
-                  onChange={(e) => setFormData({ ...formData, targetDate: e.target.value })}
-                  className="w-full bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 text-xs rounded-xl px-3 py-2 outline-none focus:border-[#2E7D32]"
-                />
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="תאריך מבוקש"
+                    aria-label="תאריך יעד"
+                    value={formData.targetDate}
+                    onChange={(e) => setFormData({ ...formData, targetDate: e.target.value })}
+                    className="flex-1 min-w-0 bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 text-xs rounded-xl px-3 py-2 outline-none focus:border-[#2E7D32]"
+                  />
+                  <label
+                    className="relative w-9 h-9 bg-[#FAF7F2] hover:bg-[#F2ECE1] border border-[#DDD6CA] rounded-xl flex items-center justify-center text-stone-600 cursor-pointer shrink-0 overflow-hidden"
+                    title="בחר מתאריכון"
+                  >
+                    <Calendar className="w-4 h-4 pointer-events-none" />
+                    <input
+                      type="date"
+                      aria-label="בחר תאריך מהיומן"
+                      value={toIsoDate(formData.targetDate) || ''}
+                      onChange={(e) => {
+                        const iso = e.target.value;
+                        if (iso) {
+                          setFormData({ ...formData, targetDate: formatTargetDateLabel(iso) });
+                        }
+                      }}
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                    />
+                  </label>
+                </div>
               </div>
             </div>
           </div>
@@ -412,6 +483,7 @@ export default function FinancialTaskList({
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
+            data-privacy-exempt="true"
             className="bg-[#FAF7F2] border border-[#DDD6CA] text-stone-700 text-xs rounded-lg px-2 py-1 outline-none focus:border-[#2E7D32]"
           >
             <option value="all">כל רמות העדיפות</option>
@@ -420,10 +492,11 @@ export default function FinancialTaskList({
             ))}
           </select>
 
-          {(priorityFilter !== 'all' || searchQuery) && (
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={() => {
+                setStatusFilter('all');
                 setPriorityFilter('all');
                 setSearchQuery('');
               }}
@@ -466,9 +539,11 @@ export default function FinancialTaskList({
           </div>
         ) : (
           filteredTasks.map(task => {
-            const prioObj = TASK_PRIORITIES.find(p => p.id === task.priority) || TASK_PRIORITIES[2];
+            const prioObj = TASK_PRIORITIES.find(p => p.id === task.priority) || TASK_PRIORITIES[1];
             const assignedUser = users.find(u => (u.uid || u.id) === task.assignedTo);
-            const targetDateDisplay = task.targetDate || task.targetMonth;
+            const rawTargetDate = task.targetDate || task.targetMonth || '';
+            const targetDateDisplay = formatTargetDateLabel(rawTargetDate);
+            const overdue = isTaskOverdue(rawTargetDate, task.completed);
 
             return (
               <div
@@ -476,6 +551,8 @@ export default function FinancialTaskList({
                 className={`bg-[#FFFFFF] border rounded-2xl p-4 transition-all duration-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:-translate-y-0.5 hover:shadow-card ${
                   task.completed 
                     ? 'border-[#E8E2D8] bg-[#FAF7F2]/60 opacity-80' 
+                    : overdue
+                    ? 'border-red-300 hover:border-red-400'
                     : 'border-[#E8E2D8] hover:border-[#2E7D32]/40'
                 }`}
               >
@@ -496,7 +573,7 @@ export default function FinancialTaskList({
 
                   <div className="space-y-1 flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className={`text-sm font-bold leading-tight ${
+                      <h4 className={`text-sm font-bold leading-tight ${isPrivacyMode ? 'privacy-blur' : ''} ${
                         task.completed ? 'line-through text-stone-500' : 'text-stone-900'
                       }`}>
                         {task.title}
@@ -506,10 +583,17 @@ export default function FinancialTaskList({
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${prioObj.badge}`}>
                         {prioObj.label}
                       </span>
+
+                      {overdue && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-red-50 text-red-700 border-red-200 inline-flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3" />
+                          <span>באיחור</span>
+                        </span>
+                      )}
                     </div>
 
                     {task.description && (
-                      <p className={`text-xs leading-relaxed ${
+                      <p className={`text-xs leading-relaxed ${isPrivacyMode ? 'privacy-blur' : ''} ${
                         task.completed ? 'line-through text-stone-400' : 'text-stone-600'
                       }`}>
                         {task.description}
@@ -519,8 +603,8 @@ export default function FinancialTaskList({
                     {/* Metadata line: due date, assigned user */}
                     <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-stone-500">
                       {targetDateDisplay && (
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3 h-3 text-stone-400" />
+                        <span className={`flex items-center gap-1 ${overdue ? 'text-red-600 font-bold' : ''}`}>
+                          <Calendar className={`w-3 h-3 ${overdue ? 'text-red-500' : 'text-stone-400'}`} />
                           <span>תאריך יעד: {targetDateDisplay}</span>
                         </span>
                       )}
@@ -545,7 +629,7 @@ export default function FinancialTaskList({
                   <button
                     type="button"
                     onClick={() => handleStartEdit(task)}
-                    className="p-1.5 text-stone-400 hover:text-stone-700 hover:bg-[#FAF7F2] rounded-lg transition cursor-pointer"
+                    className="p-2 sm:p-1.5 text-stone-400 hover:text-stone-700 hover:bg-[#FAF7F2] rounded-lg transition cursor-pointer"
                     title="ערוך משימה"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -553,7 +637,7 @@ export default function FinancialTaskList({
                   <button
                     type="button"
                     onClick={() => handleDeleteTask(task.id)}
-                    className="p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                    className="p-2 sm:p-1.5 text-stone-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer"
                     title="מחק משימה"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

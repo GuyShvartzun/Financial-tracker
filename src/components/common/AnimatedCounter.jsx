@@ -8,24 +8,27 @@ export default function AnimatedCounter({
   duration = 600,
   className = "" 
 }) {
-  const [displayValue, setDisplayValue] = useState(value);
-  const prevValueRef = useRef(value);
+  const numericTarget = typeof value === 'number' ? value : parseFloat(value) || 0;
+  const [displayValue, setDisplayValue] = useState(numericTarget);
+  const currentValueRef = useRef(numericTarget);
   const animFrameRef = useRef(null);
 
   useEffect(() => {
-    // If privacy mode is on, or in Node/test environments without full requestAnimationFrame loop
-    if (isPrivacyMode || typeof window === 'undefined' || !window.requestAnimationFrame) {
-      setDisplayValue(value);
-      prevValueRef.current = value;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // If privacy mode is on, reduced motion is preferred, or rAF unavailable
+    if (isPrivacyMode || prefersReducedMotion || duration <= 0 || typeof window === 'undefined' || !window.requestAnimationFrame) {
+      currentValueRef.current = numericTarget;
+      setDisplayValue(numericTarget);
       return;
     }
 
-    const startVal = prevValueRef.current ?? 0;
-    const targetVal = typeof value === 'number' ? value : parseFloat(value) || 0;
-    prevValueRef.current = targetVal;
-
-    if (startVal === targetVal) {
-      setDisplayValue(targetVal);
+    const startVal = currentValueRef.current ?? 0;
+    if (startVal === numericTarget) {
+      setDisplayValue(numericTarget);
       return;
     }
 
@@ -36,14 +39,16 @@ export default function AnimatedCounter({
       const progress = Math.min(elapsed / duration, 1);
       // Cubic ease-out curve
       const ease = 1 - Math.pow(1 - progress, 3);
-      const current = startVal + (targetVal - startVal) * ease;
+      const current = startVal + (numericTarget - startVal) * ease;
 
+      currentValueRef.current = current;
       setDisplayValue(current);
 
       if (progress < 1) {
         animFrameRef.current = requestAnimationFrame(animate);
       } else {
-        setDisplayValue(targetVal);
+        currentValueRef.current = numericTarget;
+        setDisplayValue(numericTarget);
       }
     };
 
@@ -54,7 +59,7 @@ export default function AnimatedCounter({
         cancelAnimationFrame(animFrameRef.current);
       }
     };
-  }, [value, duration, isPrivacyMode]);
+  }, [numericTarget, duration, isPrivacyMode]);
 
   return (
     <span className={className}>
