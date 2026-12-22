@@ -13,8 +13,7 @@ import {
   INITIAL_ACCOUNTS, 
   DEFAULT_BUDGET, 
   DEFAULT_CALCULATORS_DATA,
-  DEFAULT_TASKS,
-  DEFAULT_GOALS
+  DEFAULT_TASKS 
 } from '../constants/initialData';
 import { sortMonths, sortAccountsByDataEntryOrder } from '../utils/calculations';
 import { normalizeCurrencyCode } from '../utils/formatters';
@@ -44,14 +43,6 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
       return DEFAULT_TASKS;
     }
   });
-  const [goals, setGoals] = useState(() => {
-    try {
-      const saved = localStorage.getItem('fin_tracker_goals_local');
-      return saved ? JSON.parse(saved) : DEFAULT_GOALS;
-    } catch {
-      return DEFAULT_GOALS;
-    }
-  });
   const [isCloudSynced, setIsCloudSynced] = useState(false);
 
   // Refs for stale-closure-free access & keeping mutations pure outside setState updaters
@@ -69,9 +60,6 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
 
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
-
-  const goalsRef = useRef(goals);
-  goalsRef.current = goals;
 
   const onSyncErrorRef = useRef(onSyncError);
   onSyncErrorRef.current = onSyncError;
@@ -140,7 +128,6 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
       setMonthsList(DEFAULT_MONTHS);
       setCalculatorsData(DEFAULT_CALCULATORS_DATA);
       setTasks(DEFAULT_TASKS);
-      setGoals(DEFAULT_GOALS);
       setIsCloudSynced(false);
       initializedRoomIdRef.current = null;
       prevLatestMonthRef.current = null;
@@ -149,7 +136,7 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
 
     let isActive = true;
     const roomId = currentRoom.id;
-    const seq = { accounts: 0, budget: 0, months: 0, calcs: 0, tasks: 0, goals: 0 };
+    const seq = { accounts: 0, budget: 0, months: 0, calcs: 0, tasks: 0 };
 
     // Accounts
     const accountsColRef = collection(db, 'rooms', roomId, 'accounts');
@@ -322,36 +309,6 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
       }
     }, (err) => console.warn("Firestore tasks sync notice:", err));
 
-    // Goals
-    const goalsDocRef = doc(db, 'rooms', roomId, 'settings', 'goals');
-    const unsubGoals = onSnapshot(goalsDocRef, async (docSnap) => {
-      const mySeq = ++seq.goals;
-      try {
-        if (docSnap.exists()) {
-          const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
-          const decrypted = await decryptSettingsFromCloud(docSnap.data(), key);
-          if (!isActive || mySeq !== seq.goals) return;
-          if (decrypted && Array.isArray(decrypted.goals)) {
-            goalsRef.current = decrypted.goals;
-            setGoals(decrypted.goals);
-          }
-        } else {
-          if (!isActive || mySeq !== seq.goals) return;
-          try {
-            const roomSaved = localStorage.getItem(`fin_tracker_goals_${roomId}`);
-            const restored = roomSaved ? JSON.parse(roomSaved) : DEFAULT_GOALS;
-            goalsRef.current = restored;
-            setGoals(restored);
-          } catch {
-            goalsRef.current = DEFAULT_GOALS;
-            setGoals(DEFAULT_GOALS);
-          }
-        }
-      } catch (err) {
-        console.warn("Firestore goals decrypt notice:", err);
-      }
-    }, (err) => console.warn("Firestore goals sync notice:", err));
-
     return () => {
       isActive = false;
       flushPendingSyncs();
@@ -360,7 +317,6 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
       unsubMonths();
       unsubCalcs();
       unsubTasks();
-      unsubGoals();
     };
   }, [currentRoom?.id, authUser, flushPendingSyncs]);
 
@@ -496,33 +452,6 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
     }
     syncTasksToCloud(updated);
   }, [currentRoom?.id, syncTasksToCloud]);
-
-  const syncGoalsToCloud = useCallback(async (newGoals, opts = {}) => {
-    if (db && authUser && currentRoom) {
-      try {
-        const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(currentRoom.id));
-        const cloudDoc = await encryptSettingsForCloud({ goals: newGoals }, key);
-        await setDoc(doc(db, 'rooms', currentRoom.id, 'settings', 'goals'), cloudDoc);
-      } catch (e) {
-        reportSyncError('יעדים', e);
-        if (opts.throwOnError) throw e;
-      }
-    }
-  }, [authUser, currentRoom, reportSyncError]);
-
-  const handleUpdateGoals = useCallback((newGoalsOrUpdater) => {
-    const prev = goalsRef.current;
-    const updated = typeof newGoalsOrUpdater === 'function' ? newGoalsOrUpdater(prev) : newGoalsOrUpdater;
-    goalsRef.current = updated;
-    setGoals(updated);
-    try {
-      const key = currentRoom?.id ? `fin_tracker_goals_${currentRoom.id}` : 'fin_tracker_goals_local';
-      localStorage.setItem(key, JSON.stringify(updated));
-    } catch (e) {
-      console.warn("Could not persist goals to localStorage:", e);
-    }
-    syncGoalsToCloud(updated);
-  }, [currentRoom?.id, syncGoalsToCloud]);
 
   // Account modification helpers (side effects strictly outside React state updaters)
   const handleBalanceChange = useCallback((accId, month, value) => {
@@ -835,8 +764,6 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
     setCalculatorsData,
     tasks,
     setTasks,
-    goals,
-    setGoals,
     isCloudSynced,
     roomCryptoKey,
     // Mutations
@@ -849,8 +776,6 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
     syncCalculatorsToCloud,
     syncTasksToCloud,
     handleUpdateTasks,
-    syncGoalsToCloud,
-    handleUpdateGoals,
     // Account actions
     handleBalanceChange,
     handleAccountNameChange,

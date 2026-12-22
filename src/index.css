@@ -641,6 +641,16 @@ html.dark, body.dark {
     padding: 0 !important;
   }
 
+  .print-modal-backdrop {
+    position: static !important;
+    inset: auto !important;
+    background: #FFFFFF !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+  }
+
   .print-only {
     display: block !important;
   }
@@ -650,6 +660,11 @@ html.dark, body.dark {
     background: #FFFFFF !important;
     color: #1C1917 !important;
     width: 100% !important;
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 
   .dark .print-report-root [class*="bg-"] {

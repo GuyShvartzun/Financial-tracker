@@ -38,5 +38,3 @@ export const DEFAULT_CALCULATORS_DATA = {
 
 export const DEFAULT_TASKS = [];
 
-export const DEFAULT_GOALS = [];
-
