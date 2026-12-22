@@ -12,11 +12,11 @@ export default function WorkHoursCostCalculator({
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
 
-  // Default number of users from room members count
-  const effectiveUsersCount = Math.max(1, usersCount || 1);
+  const defaultEarners = Math.max(1, usersCount || 1);
 
   const [productPrice, setProductPrice] = useState('');
   const [monthlyHours, setMonthlyHours] = useState(182);
+  const [earnersCount, setEarnersCount] = useState(defaultEarners);
   const [isCustomIncome, setIsCustomIncome] = useState(false);
   const [customIncomeValue, setCustomIncomeValue] = useState('');
 
@@ -30,20 +30,23 @@ export default function WorkHoursCostCalculator({
 
   // Calculation
   const parsedPrice = Math.max(0, parseFloat(productPrice) || 0);
-  const parsedHours = Math.max(1, parseFloat(monthlyHours) || 1);
+  const parsedHours = parseFloat(monthlyHours);
+  const hasValidHours = Number.isFinite(parsedHours) && parsedHours > 0;
+  const effectiveEarners = Math.max(1, earnersCount || 1);
 
-  const totalHouseholdHours = effectiveUsersCount * parsedHours;
-  const hourlyWage = totalHouseholdHours > 0 && effectiveIncome > 0 
-    ? effectiveIncome / totalHouseholdHours 
+  const totalHouseholdHours = hasValidHours ? effectiveEarners * parsedHours : 0;
+  const hourlyWage = totalHouseholdHours > 0 && effectiveIncome > 0
+    ? effectiveIncome / totalHouseholdHours
     : 0;
 
-  const hoursRequired = hourlyWage > 0 && parsedPrice > 0 
-    ? parsedPrice / hourlyWage 
+  const hoursRequired = hourlyWage > 0 && parsedPrice > 0
+    ? parsedPrice / hourlyWage
     : 0;
 
   const handleReset = () => {
     setProductPrice('');
     setMonthlyHours(182);
+    setEarnersCount(defaultEarners);
     setIsCustomIncome(false);
     setCustomIncomeValue('');
   };
@@ -69,7 +72,7 @@ export default function WorkHoursCostCalculator({
         <button
           type="button"
           onClick={handleReset}
-          className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-stone-700 bg-stone-50 hover:bg-stone-100 px-3 py-1.5 rounded-lg border border-stone-200 transition cursor-pointer"
+          className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-stone-700 bg-stone-50 hover:bg-stone-100 px-3 py-1.5 rounded-lg border border-stone-200 transition cursor-pointer shrink-0"
           title="אפס הגדרות מחשבון"
         >
           <RotateCcw className="w-3.5 h-3.5" />
@@ -93,19 +96,45 @@ export default function WorkHoursCostCalculator({
             value={isPrivacyMode ? '••••••' : productPrice}
             readOnly={isPrivacyMode}
             onChange={(e) => !isPrivacyMode && setProductPrice(e.target.value)}
-            placeholder={isPrivacyMode ? '••••' : ''}
+            placeholder={isPrivacyMode ? '••••' : 'לדוגמה: 2,500'}
             className="w-full bg-white border border-[#DDD6CA] text-sm font-bold text-stone-900 rounded-lg px-3 py-2 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 privacy-blur transition"
           />
         </div>
 
-        {/* 2. Monthly Work Hours per user */}
+        {/* 2. Monthly Work Hours per user + explicit earners count */}
         <div className="space-y-1.5 bg-[#FAF7F2] p-3.5 rounded-xl border border-[#E8E2D8]">
-          <label className="block text-xs font-bold text-stone-700 flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs font-bold text-stone-700 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-indigo-600" />
               שעות עבודה חודשיות למשתמש
-            </span>
-          </label>
+            </label>
+            {defaultEarners > 1 && (
+              <div className="flex items-center gap-1 text-[10px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setEarnersCount(1)}
+                  className={`px-1.5 py-0.5 rounded border cursor-pointer transition ${
+                    effectiveEarners === 1
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white text-stone-600 border-[#DDD6CA]'
+                  }`}
+                >
+                  עובד 1
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEarnersCount(defaultEarners)}
+                  className={`px-1.5 py-0.5 rounded border cursor-pointer transition ${
+                    effectiveEarners === defaultEarners
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white text-stone-600 border-[#DDD6CA]'
+                  }`}
+                >
+                  {defaultEarners} עובדים
+                </button>
+              </div>
+            )}
+          </div>
           <input
             type="number"
             min="1"
@@ -113,9 +142,14 @@ export default function WorkHoursCostCalculator({
             value={monthlyHours}
             onChange={(e) => setMonthlyHours(e.target.value)}
             aria-label="שעות עבודה חודשיות למשתמש"
-            placeholder=""
+            placeholder="182"
             className="w-full bg-white border border-[#DDD6CA] text-sm font-bold text-stone-900 rounded-lg px-3 py-2 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
           />
+          {effectiveEarners > 1 && hasValidHours && (
+            <div className="text-[10px] text-stone-500 font-semibold">
+              סה"כ במשק הבית: {totalHouseholdHours} שעות ({effectiveEarners} × {parsedHours})
+            </div>
+          )}
         </div>
 
         {/* 3. Monthly Income */}
@@ -129,7 +163,7 @@ export default function WorkHoursCostCalculator({
               type="button"
               onClick={() => {
                 if (!isCustomIncome) {
-                  setCustomIncomeValue(totalIncome > 0 ? totalIncome : '');
+                  setCustomIncomeValue(totalIncome > 0 ? String(Math.round(totalIncome)) : '');
                 }
                 setIsCustomIncome(!isCustomIncome);
               }}
@@ -163,16 +197,20 @@ export default function WorkHoursCostCalculator({
 
       {/* Result Display: Only work hours */}
       <div className="bg-indigo-900 text-white rounded-xl p-4 sm:p-5 shadow-xs flex items-center justify-center text-center">
-        {effectiveIncome > 0 && parsedPrice > 0 ? (
+        {effectiveIncome > 0 && hasValidHours && parsedPrice > 0 ? (
           <div className="text-base sm:text-xl font-bold tracking-tight">
             <span>עלות המוצר בשעות עבודה: </span>
             <span className="text-amber-300 font-black text-lg sm:text-2xl privacy-blur">
-              {hoursRequired.toFixed(1)} שעות עבודה
+              {isPrivacyMode ? '••• שעות עבודה' : `${hoursRequired.toFixed(1)} שעות עבודה`}
             </span>
           </div>
         ) : (
           <div className="text-sm sm:text-base font-semibold text-indigo-200">
-            {effectiveIncome <= 0 ? 'נא להזין הכנסה חודשית לביצוע החישוב' : 'הזן מחיר מוצר לחישוב'}
+            {effectiveIncome <= 0
+              ? 'נא להזין הכנסה חודשית לביצוע החישוב'
+              : !hasValidHours
+              ? 'נא להזין מספר שעות עבודה חודשיות תקין'
+              : 'הזן מחיר מוצר לחישוב'}
           </div>
         )}
       </div>

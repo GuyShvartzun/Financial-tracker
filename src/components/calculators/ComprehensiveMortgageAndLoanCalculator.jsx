@@ -365,7 +365,7 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
     <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-4 sm:p-6 rounded-2xl space-y-6 shadow-xs font-sans">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D8] pb-4">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#E3F2FD] text-[#1976D2] border border-[#BBDEFB] flex items-center justify-center shrink-0 shadow-2xs">
+          <div className="w-9 h-9 rounded-xl bg-[#E3F2FD] text-[#1976D2] border border-[#BBDEFB] flex items-center justify-center shrink-0 shadow-xs">
             <Scale className="w-5 h-5" />
           </div>
           <div>
@@ -423,7 +423,7 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* CPI Inflation */}
-              <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#DDD6CA] space-y-1.5 shadow-2xs">
+              <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#DDD6CA] space-y-1.5 shadow-xs">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] text-stone-800 font-bold block">
                     מדד המחירים לצרכן:
@@ -447,7 +447,7 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
               </div>
 
               {/* Construction Inflation */}
-              <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#DDD6CA] space-y-1.5 shadow-2xs">
+              <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#DDD6CA] space-y-1.5 shadow-xs">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] text-stone-800 font-bold block">
                     מדד תשומות הבנייה:
@@ -595,11 +595,11 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
             const displayMonths = track.months !== undefined && track.months !== null ? track.months : '';
 
             return (
-              <div key={track.id} className="bg-[#FAF7F2] p-4 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-4 relative shadow-2xs">
+              <div key={track.id} className="bg-[#FAF7F2] p-4 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-4 relative shadow-xs">
                 {/* Header Row */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                    <span className="w-6 h-6 rounded-full bg-[#FFFFFF] text-stone-800 flex items-center justify-center font-bold text-xs border border-[#DDD6CA] shadow-2xs">
+                    <span className="w-6 h-6 rounded-full bg-[#FFFFFF] text-stone-800 flex items-center justify-center font-bold text-xs border border-[#DDD6CA] shadow-xs">
                       <span className="privacy-blur">{isPrivacyMode ? '•' : idx + 1}</span>
                     </span>
                     <input
@@ -715,7 +715,7 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                 </div>
                 
                 {/* Track Summary Bar */}
-                <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#E8E2D8] flex flex-wrap items-center justify-between gap-3 text-xs shadow-2xs">
+                <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#E8E2D8] flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
                   <div className="flex flex-wrap items-center gap-4 font-bold text-xs">
                     <div className="text-[#2E7D32]">
                       החזר התחלתי: <span className="font-black font-mono privacy-blur">{fmtILS(metrics?.initialMonthly, isPrivacyMode)}</span>

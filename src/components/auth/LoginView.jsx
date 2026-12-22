@@ -2,8 +2,8 @@ import React from 'react';
 
 export default function LoginView({ onLogin }) {
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-stone-800 flex flex-col items-center justify-center p-6 font-['Calibri',sans-serif] dir-rtl" dir="rtl">
-      <div className="bg-white p-10 rounded-3xl shadow-xl max-w-md w-full text-center border border-[#E8E2D8] space-y-6">
+    <div className="min-h-screen bg-[#FAF7F2] text-stone-800 flex flex-col items-center justify-center p-6 font-sans" dir="rtl">
+      <div className="bg-white p-8 sm:p-10 rounded-3xl shadow-xl max-w-md w-full text-center border border-[#E8E2D8] space-y-6">
         <div className="bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9] mx-auto w-16 h-16 rounded-2xl shadow-sm flex items-center justify-center font-black text-3xl mb-2">
           ₪
         </div>
@@ -12,6 +12,7 @@ export default function LoginView({ onLogin }) {
           מעקב פיננסי אישי ומשותף. התחבר עם חשבון Google כדי לצפות בחדרים ובנתונים שלך.
         </p>
         <button 
+          type="button"
           onClick={onLogin}
           className="w-full bg-white hover:bg-stone-50 text-stone-800 font-bold py-3.5 px-4 rounded-xl border border-[#DDD6CA] shadow-sm transition flex items-center justify-center gap-3 cursor-pointer"
         >

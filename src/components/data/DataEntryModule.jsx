@@ -34,50 +34,70 @@ export default function DataEntryModule({
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
   const [newMonthInput, setNewMonthInput] = useState('');
+  const [newMonthError, setNewMonthError] = useState('');
   const [showAddMonthModal, setShowAddMonthModal] = useState(false);
   const [showDeleteMonthConfirm, setShowDeleteMonthConfirm] = useState(false);
   const [filterOnlyFlagged, setFilterOnlyFlagged] = useState(false);
   const [accountToDelete, setAccountToDelete] = useState(null);
+  const [dragArmedAccId, setDragArmedAccId] = useState(null);
 
-  // Toggle account flag for a specific month
+  const safeAccounts = activeRoomAccounts || accounts || [];
+
+  // Close open modals on Escape
+  useEffect(() => {
+    if (!showAddMonthModal && !showDeleteMonthConfirm && !accountToDelete) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowAddMonthModal(false);
+        setShowDeleteMonthConfirm(false);
+        setAccountToDelete(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showAddMonthModal, showDeleteMonthConfirm, accountToDelete]);
+
+  // Toggle account flag for a specific month (side-effect-free state update)
   const toggleFlag = (accId, month) => {
     if (handleToggleFlagAccount) {
       handleToggleFlagAccount(accId, month);
-    } else if (setAccounts) {
-      setAccounts(prev => prev.map(a => {
-        if (a.id === accId) {
-          const currentFlagged = a.flaggedMonths || {};
-          const isFlagged = Boolean(currentFlagged[month]);
-          const updatedFlagged = { ...currentFlagged };
-          if (isFlagged) {
-            delete updatedFlagged[month];
-          } else {
-            updatedFlagged[month] = true;
-          }
-          const updatedAcc = { ...a, flaggedMonths: updatedFlagged };
-          if (syncAccountToCloud) syncAccountToCloud(updatedAcc);
-          return updatedAcc;
-        }
-        return a;
-      }));
+      return;
     }
+    const target = safeAccounts.find(a => a.id === accId);
+    if (!target || !setAccounts) return;
+    const currentFlagged = target.flaggedMonths || {};
+    const updatedFlagged = { ...currentFlagged };
+    if (updatedFlagged[month]) {
+      delete updatedFlagged[month];
+    } else {
+      updatedFlagged[month] = true;
+    }
+    const updatedAcc = { ...target, flaggedMonths: updatedFlagged };
+    setAccounts(prev => prev.map(a => (a.id === accId ? updatedAcc : a)));
+    if (syncAccountToCloud) syncAccountToCloud(updatedAcc);
   };
 
-  // Resilient currency change handler
+  // Resilient currency change handler (side-effect-free state update)
   const onCurrencyChange = (accId, newCurrency) => {
     const normalized = normalizeCurrencyCode(newCurrency);
     if (handleAccountCurrencyChange) {
       handleAccountCurrencyChange(accId, normalized);
-    } else if (setAccounts) {
-      setAccounts(prev => prev.map(a => {
-        if (a.id === accId) {
-          const updated = { ...a, currency: normalized };
-          if (syncAccountToCloud) syncAccountToCloud(updated);
-          return updated;
-        }
-        return a;
-      }));
+      return;
     }
+    const target = safeAccounts.find(a => a.id === accId);
+    if (!target || !setAccounts) return;
+    const updated = { ...target, currency: normalized };
+    setAccounts(prev => prev.map(a => (a.id === accId ? updated : a)));
+    if (syncAccountToCloud) syncAccountToCloud(updated);
+  };
+
+  // Side-effect-free owner change handler
+  const onOwnerChange = (accId, newOwnerId) => {
+    const target = safeAccounts.find(a => a.id === accId);
+    if (!target || !setAccounts) return;
+    const updated = { ...target, ownerId: newOwnerId };
+    setAccounts(prev => prev.map(a => (a.id === accId ? updated : a)));
+    if (syncAccountToCloud) syncAccountToCloud(updated);
   };
 
   // Multi-user Data Entry selector state
@@ -94,12 +114,11 @@ export default function DataEntryModule({
     if (preferred && (!selectedUserId || !users.some(u => (u.uid || u.id) === selectedUserId))) {
       setSelectedUserId(preferred);
     }
-  }, [activeUserId, users]);
+  }, [activeUserId, users, selectedUserId]);
 
   const currentSelectedUser = users.find(u => (u.uid || u.id) === selectedUserId) || users[0];
   const currentUserId = currentSelectedUser?.uid || currentSelectedUser?.id || selectedUserId;
 
-  const safeAccounts = activeRoomAccounts || accounts || [];
   const displayedAccounts = isMultiUser
     ? safeAccounts.filter(a => a.ownerId === currentUserId)
     : safeAccounts;
@@ -125,6 +144,17 @@ export default function DataEntryModule({
   const submitNewMonth = () => {
     const val = newMonthInput.trim();
     if (!val) return;
+    const match = val.match(/^(\d{2})\/(\d{4})$/);
+    if (!match) {
+      setNewMonthError('נא להזין חודש בתבנית MM/YYYY (לדוגמה: 09/2026)');
+      return;
+    }
+    const mm = Number(match[1]);
+    if (mm < 1 || mm > 12) {
+      setNewMonthError('מספר החודש חייב להיות בין 01 ל-12');
+      return;
+    }
+    setNewMonthError('');
     onAddNewMonth(val);
     setNewMonthInput('');
     setShowAddMonthModal(false);
@@ -139,6 +169,10 @@ export default function DataEntryModule({
 
   // Drag & Drop Handlers
   const handleDragStart = (e, accId) => {
+    if (filterOnlyFlagged) {
+      e.preventDefault();
+      return;
+    }
     e.dataTransfer.setData('text/plain', accId);
     e.dataTransfer.effectAllowed = 'move';
     setDraggedAccId(accId);
@@ -148,9 +182,11 @@ export default function DataEntryModule({
     setDraggedAccId(null);
     setDragOverGroupId(null);
     setDragOverAccId(null);
+    setDragArmedAccId(null);
   };
 
   const handleGroupDragOver = (e, groupKey) => {
+    if (filterOnlyFlagged) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     if (dragOverGroupId !== groupKey) {
@@ -159,6 +195,7 @@ export default function DataEntryModule({
   };
 
   const handleGroupDrop = (e, targetGroupKey, targetAccsCount) => {
+    if (filterOnlyFlagged) return;
     e.preventDefault();
     const accId = e.dataTransfer.getData('text/plain') || draggedAccId;
     if (!accId) return;
@@ -173,6 +210,7 @@ export default function DataEntryModule({
   };
 
   const handleAccountDrop = (e, targetGroupKey, targetIndex, targetAccId) => {
+    if (filterOnlyFlagged) return;
     e.preventDefault();
     e.stopPropagation();
     const accId = e.dataTransfer.getData('text/plain') || draggedAccId;
@@ -215,6 +253,7 @@ export default function DataEntryModule({
               type="button"
               onClick={() => {
                 setNewMonthInput(getNextMonth(latestMonth));
+                setNewMonthError('');
                 setShowAddMonthModal(true);
               }}
               className="bg-[#E8F5E9] hover:bg-[#C8E6C9] text-[#2E7D32] border border-[#A5D6A7] font-bold px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs shadow-xs transition cursor-pointer"
@@ -230,6 +269,7 @@ export default function DataEntryModule({
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
+              data-privacy-exempt="true"
               className="flex-1 sm:flex-none bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 text-xs font-bold rounded-lg px-3 py-2 outline-none focus:border-[#4A90E2] cursor-pointer"
             >
               {monthsList.map(m => (
@@ -266,7 +306,7 @@ export default function DataEntryModule({
               const uUid = u.uid || u.id;
               const isSelected = currentUserId === uUid;
               const isAuthUser = uUid === activeUserId;
-              const userAccountsCount = activeRoomAccounts.filter(a => a.ownerId === uUid).length;
+              const userAccountsCount = safeAccounts.filter(a => a.ownerId === uUid).length;
 
               return (
                 <button
@@ -332,6 +372,7 @@ export default function DataEntryModule({
 
       {/* Account Categories Groups */}
       {accountGroups.map(group => {
+        const isLiabilityGroup = group.key === 'liability';
         const allCategoryAccounts = displayedAccounts
           .filter(a => a.category === group.key)
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -342,7 +383,7 @@ export default function DataEntryModule({
 
         const groupTotal = groupAccounts.reduce((s, a) => {
           const converted = convertCurrency(a.balances?.[selectedMonth] || 0, a.currency || 'ILS', roomCurrency, rates);
-          return s + converted;
+          return s + (isLiabilityGroup ? Math.abs(converted) : converted);
         }, 0);
         const groupTotalFlagged = allCategoryAccounts.filter(a => Boolean(a.flaggedMonths?.[selectedMonth])).length;
         const isDragOverThisGroup = dragOverGroupId === group.key;
@@ -365,14 +406,18 @@ export default function DataEntryModule({
                   <span className="privacy-blur">{isPrivacyMode ? '••' : groupAccounts.length}</span> חשבונות
                 </span>
                 {groupTotalFlagged > 0 && (
-                  <span className="text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1 shadow-2xs animate-pulse">
+                  <span className="text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1 shadow-xs animate-pulse">
                     <span>🚩</span>
                     <span>{groupTotalFlagged} דורש עדכון</span>
                   </span>
                 )}
               </div>
               <span className="text-xs text-stone-500">
-                סה"כ לקבוצה: <strong className="text-[#2E7D32] font-black privacy-blur">{fmtCurrency(groupTotal, roomCurrency, isPrivacyMode)}</strong>
+                סה"כ לקבוצה:{' '}
+                <strong className={`${isLiabilityGroup ? 'text-[#C62828]' : 'text-[#2E7D32]'} font-black privacy-blur`}>
+                  {isLiabilityGroup && !isPrivacyMode && groupTotal > 0 ? '-' : ''}
+                  {fmtCurrency(groupTotal, roomCurrency, isPrivacyMode)}
+                </strong>
               </span>
             </div>
 
@@ -402,7 +447,7 @@ export default function DataEntryModule({
                   <button
                     type="button"
                     onClick={() => handleAddAccount(group.key, currentUserId)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E8F5E9] hover:bg-[#C8E6C9] text-[#2E7D32] dark:bg-emerald-950/50 dark:text-emerald-300 border border-[#A5D6A7] dark:border-emerald-800/50 transition cursor-pointer shadow-2xs"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#E8F5E9] hover:bg-[#C8E6C9] text-[#2E7D32] dark:bg-emerald-950/50 dark:text-emerald-300 border border-[#A5D6A7] dark:border-emerald-800/50 transition cursor-pointer shadow-xs"
                   >
                     <PlusCircle className="w-3.5 h-3.5" />
                     <span>+ הוסף חשבון לקבוצה זו</span>
@@ -419,10 +464,11 @@ export default function DataEntryModule({
                   return (
                     <div
                       key={acc.id}
-                      draggable={true}
+                      draggable={!filterOnlyFlagged && dragArmedAccId === acc.id}
                       onDragStart={(e) => handleDragStart(e, acc.id)}
                       onDragEnd={handleDragEnd}
                       onDragOver={(e) => {
+                        if (filterOnlyFlagged) return;
                         e.preventDefault();
                         e.stopPropagation();
                         setDragOverAccId(acc.id);
@@ -444,8 +490,14 @@ export default function DataEntryModule({
                         {/* Drag Handle & Reorder arrows */}
                         <div className="flex items-center gap-1">
                           <span 
-                            className="cursor-grab active:cursor-grabbing text-stone-400 hover:text-stone-700 p-1 select-none text-base" 
-                            title="גרור כדי לסדר מחדש או להעביר לקבוצה אחרת"
+                            onMouseDown={() => !filterOnlyFlagged && setDragArmedAccId(acc.id)}
+                            onMouseUp={() => setDragArmedAccId(null)}
+                            className={`text-stone-400 p-1 select-none text-base ${
+                              filterOnlyFlagged
+                                ? 'opacity-30 cursor-not-allowed'
+                                : 'cursor-grab active:cursor-grabbing hover:text-stone-700'
+                            }`}
+                            title={filterOnlyFlagged ? 'בטל סינון דגלים כדי לשנות סדר' : 'גרור כדי לסדר מחדש או להעביר לקבוצה אחרת'}
                           >
                             ⋮⋮
                           </span>
@@ -453,7 +505,7 @@ export default function DataEntryModule({
                             <button
                               type="button"
                               onClick={() => handleReorderAccount && handleReorderAccount(acc.id, 'up', currentUserId)}
-                              disabled={idx === 0}
+                              disabled={filterOnlyFlagged || idx === 0}
                               className="w-5 h-4 bg-white hover:bg-stone-100 disabled:opacity-30 disabled:hover:bg-white text-stone-600 rounded border border-[#DDD6CA] text-[9px] flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed"
                               title="הזז למעלה"
                             >
@@ -462,7 +514,7 @@ export default function DataEntryModule({
                             <button
                               type="button"
                               onClick={() => handleReorderAccount && handleReorderAccount(acc.id, 'down', currentUserId)}
-                              disabled={idx === groupAccounts.length - 1}
+                              disabled={filterOnlyFlagged || idx === groupAccounts.length - 1}
                               className="w-5 h-4 bg-white hover:bg-stone-100 disabled:opacity-30 disabled:hover:bg-white text-stone-600 rounded border border-[#DDD6CA] text-[9px] flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed"
                               title="הזז למטה"
                             >
@@ -506,17 +558,7 @@ export default function DataEntryModule({
                           <label className="text-[10px] text-stone-500 font-bold block mb-1">שיוך שותף</label>
                           <select
                             value={acc.ownerId || ''}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setAccounts(prev => prev.map(a => {
-                                if (a.id === acc.id) {
-                                  const updated = { ...a, ownerId: val };
-                                  syncAccountToCloud(updated);
-                                  return updated;
-                                }
-                                return a;
-                              }));
-                            }}
+                            onChange={(e) => onOwnerChange(acc.id, e.target.value)}
                             className={`w-full bg-[#FFFFFF] border text-stone-900 text-xs rounded-lg px-2 py-2 outline-none cursor-pointer ${
                               !users.some(m => (m.uid || m.id) === acc.ownerId) 
                                 ? 'border-amber-400 bg-amber-50 text-amber-900 font-bold' 
@@ -557,7 +599,7 @@ export default function DataEntryModule({
                               סכום ב-{SUPPORTED_CURRENCIES[normalizeCurrencyCode(acc.currency)]?.symbol || '₪'} ({selectedMonth})
                             </label>
                             {isFlagged && (
-                              <span className="text-[9px] font-black text-amber-800 bg-amber-100/90 border border-amber-300 px-1.5 py-0.2 rounded-md">
+                              <span className="text-[9px] font-black text-amber-800 bg-amber-100/90 border border-amber-300 px-1.5 py-0.5 rounded-md">
                                 דורש עדכון
                               </span>
                             )}
@@ -573,6 +615,8 @@ export default function DataEntryModule({
                               className={`w-full bg-[#FFFFFF] border font-black text-sm rounded-lg px-3 py-1.5 pl-8 outline-none focus:border-[#4A90E2] privacy-blur transition ${
                                 isFlagged
                                   ? 'border-amber-400 bg-amber-50/70 text-amber-900 ring-1 ring-amber-300'
+                                  : isLiabilityGroup
+                                  ? 'border-[#DDD6CA] text-[#C62828]'
                                   : 'border-[#DDD6CA] text-[#2E7D32]'
                               }`}
                             />
@@ -648,8 +692,8 @@ export default function DataEntryModule({
                             <button
                               type="button"
                               onClick={() => handleReorderAccount && handleReorderAccount(acc.id, 'up', currentUserId)}
-                              disabled={idx === 0}
-                              className="w-8 h-8 bg-white hover:bg-stone-100 disabled:opacity-30 text-stone-700 font-bold rounded-lg border border-[#DDD6CA] text-xs flex items-center justify-center transition cursor-pointer"
+                              disabled={filterOnlyFlagged || idx === 0}
+                              className="w-8 h-8 bg-white hover:bg-stone-100 disabled:opacity-30 text-stone-700 font-bold rounded-lg border border-[#DDD6CA] text-xs flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed"
                               title="הזז למעלה"
                             >
                               ▲
@@ -657,8 +701,8 @@ export default function DataEntryModule({
                             <button
                               type="button"
                               onClick={() => handleReorderAccount && handleReorderAccount(acc.id, 'down', currentUserId)}
-                              disabled={idx === groupAccounts.length - 1}
-                              className="w-8 h-8 bg-white hover:bg-stone-100 disabled:opacity-30 text-stone-700 font-bold rounded-lg border border-[#DDD6CA] text-xs flex items-center justify-center transition cursor-pointer"
+                              disabled={filterOnlyFlagged || idx === groupAccounts.length - 1}
+                              className="w-8 h-8 bg-white hover:bg-stone-100 disabled:opacity-30 text-stone-700 font-bold rounded-lg border border-[#DDD6CA] text-xs flex items-center justify-center transition cursor-pointer disabled:cursor-not-allowed"
                               title="הזז למטה"
                             >
                               ▼
@@ -685,17 +729,7 @@ export default function DataEntryModule({
                             <label className="text-[10px] text-stone-500 font-bold block mb-1">שיוך שותף</label>
                             <select
                               value={acc.ownerId || ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setAccounts(prev => prev.map(a => {
-                                  if (a.id === acc.id) {
-                                    const updated = { ...a, ownerId: val };
-                                    syncAccountToCloud(updated);
-                                    return updated;
-                                  }
-                                  return a;
-                                }));
-                              }}
+                              onChange={(e) => onOwnerChange(acc.id, e.target.value)}
                               className={`w-full bg-[#FFFFFF] border text-stone-900 text-xs rounded-lg p-2 outline-none cursor-pointer ${
                                 !users.some(m => (m.uid || m.id) === acc.ownerId) 
                                   ? 'border-amber-400 bg-amber-50 text-amber-900 font-bold' 
@@ -751,6 +785,8 @@ export default function DataEntryModule({
                                 className={`w-full bg-[#FFFFFF] border font-black text-sm rounded-lg p-2 pl-9 outline-none focus:border-[#4A90E2] privacy-blur transition ${
                                   isFlagged
                                     ? 'border-amber-400 bg-amber-50/70 text-amber-900 ring-1 ring-amber-300'
+                                    : isLiabilityGroup
+                                    ? 'border-[#DDD6CA] text-[#C62828]'
                                     : 'border-[#DDD6CA] text-[#2E7D32]'
                                 }`}
                               />
@@ -785,14 +821,14 @@ export default function DataEntryModule({
                           <button
                             type="button"
                             onClick={() => handleRemoveAccountFromMonth(acc.id, selectedMonth)}
-                            className="flex-1 py-1.5 bg-[#FFF3E0] hover:bg-[#FFE0B2] text-[#E65100] rounded-lg transition text-xs font-bold border border-[#FFCC80] cursor-pointer text-center"
+                            className="flex-1 py-2 bg-[#FFF3E0] hover:bg-[#FFE0B2] text-[#E65100] rounded-lg transition text-xs font-bold border border-[#FFCC80] cursor-pointer text-center"
                           >
                             הסר מחודש {selectedMonth}
                           </button>
                           <button
                             type="button"
                             onClick={() => setAccountToDelete(acc)}
-                            className="flex-1 py-1.5 bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#C62828] rounded-lg transition text-xs font-bold border border-[#EF9A9A] cursor-pointer text-center"
+                            className="flex-1 py-2 bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#C62828] rounded-lg transition text-xs font-bold border border-[#EF9A9A] cursor-pointer text-center"
                             title="מחק חשבון כליל"
                           >
                             מחק כליל
@@ -809,7 +845,7 @@ export default function DataEntryModule({
             <button
               type="button"
               onClick={() => handleAddAccount(group.key, currentUserId)}
-              className="w-full py-2.5 bg-[#FAF7F2] hover:bg-[#F2ECE1] border border-dashed border-[#DDD6CA] text-stone-700 text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+              className="w-full py-2.5 bg-[#FAF7F2] hover:bg-[#F2ECE1] border border-dashed border-[#DDD6CA] text-stone-700 text-xs font-bold rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
             >
               <span>+</span>
               <span>
@@ -823,22 +859,38 @@ export default function DataEntryModule({
       })}
 
       {showAddMonthModal && (
-        <div className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#FFFFFF] border border-[#E8E2D8] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="פתיחת חודש חדש במערכת"
+          onClick={() => setShowAddMonthModal(false)}
+          className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FFFFFF] border border-[#E8E2D8] rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
+          >
             <h3 className="text-lg font-bold text-stone-900">פתיחת חודש חדש במערכת</h3>
             <p className="text-xs text-stone-600 leading-relaxed">
-              הכנס את תאריך החודש החדש (תבנית MM/YYYY). היתרות הראשוניות יועתקו אוטומטית מנתוני החודש האחרון (<strong>{latestMonth}</strong>).
+              הכנס את תאריך החודש החדש (תבנית MM/YYYY). היתרות הראשוניות יועתקו אוטומטית מנתוני החודש הקודם (<strong>{latestMonth}</strong>).
             </p>
 
             <div>
               <label className="text-xs text-stone-600 font-bold block mb-1">שם/תאריך החודש החדש:</label>
               <input
                 type="text"
-                placeholder=""
+                placeholder="MM/YYYY"
                 value={newMonthInput}
-                onChange={(e) => setNewMonthInput(e.target.value)}
+                onChange={(e) => {
+                  setNewMonthInput(e.target.value);
+                  if (newMonthError) setNewMonthError('');
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && submitNewMonth()}
                 className="w-full bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 text-sm rounded-xl px-3 py-2 outline-none focus:border-[#4A90E2]"
               />
+              {newMonthError && (
+                <p className="text-[11px] font-bold text-[#C62828] mt-1.5">{newMonthError}</p>
+              )}
             </div>
 
             <div className="flex gap-2 pt-2">
@@ -862,8 +914,17 @@ export default function DataEntryModule({
       )}
 
       {showDeleteMonthConfirm && (
-        <div className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#FFFFFF] border border-[#FFCDD2] rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl text-center max-h-[90vh] overflow-y-auto">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="מחיקת חודש מוחלטת"
+          onClick={() => setShowDeleteMonthConfirm(false)}
+          className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FFFFFF] border border-[#FFCDD2] rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl text-center max-h-[90vh] overflow-y-auto"
+          >
             <h3 className="text-lg font-bold text-[#C62828]">מחיקת חודש מוחלטת</h3>
             <p className="text-xs text-stone-600 leading-relaxed">
               האם אתה בטוח שברצונך למחוק את החודש <strong>{selectedMonth}</strong>? יתרות החודש יוסרו מכל הניתוחים והדשבורדים.
@@ -892,8 +953,17 @@ export default function DataEntryModule({
       )}
 
       {accountToDelete && (
-        <div className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#FFFFFF] border border-[#FFCDD2] rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl text-center max-h-[90vh] overflow-y-auto">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="מחיקת חשבון מוחלטת"
+          onClick={() => setAccountToDelete(null)}
+          className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FFFFFF] border border-[#FFCDD2] rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl text-center max-h-[90vh] overflow-y-auto"
+          >
             <h3 className="text-lg font-bold text-[#C62828]">מחיקת חשבון מוחלטת</h3>
             <p className="text-xs text-stone-600 leading-relaxed">
               האם אתה בטוח שברצונך למחוק את החשבון <strong>"{accountToDelete.name}"</strong>? יתרות החשבון יוסרו מכל החודשים, הניתוחים והדשבורדים.

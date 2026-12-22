@@ -10,6 +10,13 @@ const BUDGET_CATEGORIES = [
   { key: 'savings', label: 'חיסכון' }
 ];
 
+const CATEGORY_TOTAL_COLORS = {
+  incomes: 'text-[#2E7D32]',
+  fixedExpenses: 'text-[#C62828]',
+  variableExpenses: 'text-[#E65100]',
+  savings: 'text-[#1976D2]'
+};
+
 export default function BudgetItemEditor({
   title,
   categoryKey,
@@ -27,8 +34,17 @@ export default function BudgetItemEditor({
   const [draggedItemId, setDraggedItemId] = useState(null);
   const [dragOverItemId, setDragOverItemId] = useState(null);
   const [isDragOverCard, setIsDragOverCard] = useState(false);
+  const [dragArmedId, setDragArmedId] = useState(null);
+
+  const normalizedRoomCurrency = normalizeCurrencyCode(roomCurrency);
 
   const handleAmount = (id, val) => {
+    if (val === '') {
+      onChange(items.map(i => i.id === id ? { ...i, amount: '' } : i));
+      return;
+    }
+    const parsed = parseFloat(val);
+    if (!Number.isFinite(parsed) || parsed < 0) return;
     onChange(items.map(i => i.id === id ? { ...i, amount: val } : i));
   };
 
@@ -37,11 +53,12 @@ export default function BudgetItemEditor({
   };
 
   const handleCurrency = (id, newCurrency) => {
-    onChange(items.map(i => i.id === id ? { ...i, currency: newCurrency } : i));
+    onChange(items.map(i => i.id === id ? { ...i, currency: normalizeCurrencyCode(newCurrency) } : i));
   };
 
   const handleAdd = () => {
-    onChange([...items, { id: 'item_' + Date.now(), name: 'סעיף חדש', amount: 0, currency: roomCurrency || 'ILS' }]);
+    const newId = `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    onChange([...items, { id: newId, name: 'סעיף חדש', amount: 0, currency: normalizedRoomCurrency }]);
   };
 
   const handleDelete = (id) => {
@@ -69,6 +86,7 @@ export default function BudgetItemEditor({
     setDraggedItemId(null);
     setDragOverItemId(null);
     setIsDragOverCard(false);
+    setDragArmedId(null);
   };
 
   const handleCardDragOver = (e) => {
@@ -111,9 +129,11 @@ export default function BudgetItemEditor({
   };
 
   const categoryTotal = items.reduce((s, i) => {
-    const amt = parseFloat(i.amount) || 0;
-    return s + convertCurrency(amt, i.currency || 'ILS', roomCurrency, rates);
+    const amt = Math.max(0, parseFloat(i.amount) || 0);
+    return s + convertCurrency(amt, i.currency || 'ILS', normalizedRoomCurrency, rates);
   }, 0);
+
+  const totalColorClass = CATEGORY_TOTAL_COLORS[categoryKey] || 'text-[#2E7D32]';
 
   return (
     <div
@@ -127,12 +147,12 @@ export default function BudgetItemEditor({
       <div className="space-y-3">
         <div className="flex justify-between items-center border-b border-[#E8E2D8] pb-2">
           <h4 className="text-sm font-bold text-stone-900">{title}</h4>
-          <span className="text-xs font-bold text-[#2E7D32]">
-            סה"כ: <span className="privacy-blur">{fmtCurrency(categoryTotal, roomCurrency, isPrivacyMode)}</span>
+          <span className={`text-xs font-bold ${totalColorClass}`}>
+            סה"כ: <span className="privacy-blur">{fmtCurrency(categoryTotal, normalizedRoomCurrency, isPrivacyMode)}</span>
           </span>
         </div>
 
-        <div className="space-y-2 max-h-80 sm:max-h-96 overflow-y-auto pr-1">
+        <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
           {items.length === 0 && (
             <div className="text-center py-6 text-stone-400 text-xs font-semibold">
               אין סעיפים בקטגוריה זו. לחץ על "הוסף סעיף" או גרור לכאן סעיף מקטגוריה אחרת.
@@ -143,12 +163,12 @@ export default function BudgetItemEditor({
             const isDragging = draggedItemId === item.id;
             const isDragOver = dragOverItemId === item.id;
             const itemCurrency = normalizeCurrencyCode(item.currency);
-            const isDifferentCurrency = itemCurrency !== roomCurrency;
+            const isDifferentCurrency = itemCurrency !== normalizedRoomCurrency;
 
             return (
               <div
                 key={item.id}
-                draggable
+                draggable={dragArmedId === item.id}
                 onDragStart={(e) => handleDragStart(e, item.id)}
                 onDragEnd={handleDragEnd}
                 onDragOver={(e) => {
@@ -158,28 +178,31 @@ export default function BudgetItemEditor({
                 }}
                 onDragLeave={() => setDragOverItemId(null)}
                 onDrop={(e) => handleItemDrop(e, index)}
-                className={`flex flex-col gap-1.5 p-2 rounded-xl border transition ${
+                className={`flex flex-col gap-2 p-2.5 sm:p-2 rounded-xl border transition ${
                   isDragging ? 'opacity-40 border-dashed border-stone-400' :
                   isDragOver ? 'border-[#4A90E2] bg-blue-50/40' :
                   'bg-[#FAF7F2] border-[#E8E2D8] hover:border-[#DDD6CA]'
                 }`}
               >
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  {/* Drag Handle & Up/Down Arrows */}
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    <span 
-                      className="cursor-grab active:cursor-grabbing text-stone-400 hover:text-stone-700 select-none text-xs px-0.5" 
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2">
+                  {/* Drag grip + Reorder buttons */}
+                  <div className="flex items-center gap-1 shrink-0 order-3 sm:order-1">
+                    <span
+                      onMouseDown={() => setDragArmedId(item.id)}
+                      onMouseUp={() => setDragArmedId(null)}
+                      className="cursor-grab active:cursor-grabbing text-stone-400 hover:text-stone-700 select-none text-sm px-0.5 py-1"
                       title="גרור לשינוי מיקום או קטגוריה"
                     >
                       ⋮⋮
                     </span>
-                    <div className="flex flex-col gap-0.5">
+                    <div className="flex sm:flex-col gap-1 sm:gap-0.5">
                       <button
                         type="button"
                         onClick={() => handleReorder(index, 'up')}
                         disabled={index === 0}
-                        className="w-4 h-3.5 bg-white border border-[#DDD6CA] hover:bg-stone-100 disabled:opacity-20 disabled:cursor-not-allowed rounded flex items-center justify-center text-[7px] font-bold text-stone-700 cursor-pointer"
+                        className="w-7 h-7 sm:w-5 sm:h-4 bg-white border border-[#DDD6CA] hover:bg-stone-100 disabled:opacity-20 disabled:cursor-not-allowed rounded-lg sm:rounded flex items-center justify-center text-[10px] sm:text-[8px] font-bold text-stone-700 cursor-pointer"
                         title="הזז למעלה"
+                        aria-label="הזז למעלה"
                       >
                         ▲
                       </button>
@@ -187,28 +210,40 @@ export default function BudgetItemEditor({
                         type="button"
                         onClick={() => handleReorder(index, 'down')}
                         disabled={index === items.length - 1}
-                        className="w-4 h-3.5 bg-white border border-[#DDD6CA] hover:bg-stone-100 disabled:opacity-20 disabled:cursor-not-allowed rounded flex items-center justify-center text-[7px] font-bold text-stone-700 cursor-pointer"
+                        className="w-7 h-7 sm:w-5 sm:h-4 bg-white border border-[#DDD6CA] hover:bg-stone-100 disabled:opacity-20 disabled:cursor-not-allowed rounded-lg sm:rounded flex items-center justify-center text-[10px] sm:text-[8px] font-bold text-stone-700 cursor-pointer"
                         title="הזז למטה"
+                        aria-label="הזז למטה"
                       >
                         ▼
                       </button>
                     </div>
                   </div>
 
-                  {/* Name input */}
+                  {/* Name input (takes full Row 1 alongside delete on mobile) */}
                   <input
                     type="text"
                     value={item.name}
                     onChange={(e) => handleName(item.id, e.target.value)}
                     placeholder="שם הסעיף"
-                    className="flex-1 min-w-[70px] sm:min-w-[90px] bg-white border border-[#DDD6CA] text-xs font-semibold rounded-lg px-2 py-1.5 text-stone-900 outline-none focus:border-[#4A90E2] privacy-blur"
+                    className="order-1 sm:order-2 flex-1 min-w-[calc(100%-3rem)] sm:min-w-[90px] bg-white border border-[#DDD6CA] text-xs font-semibold rounded-lg px-2.5 py-2 sm:py-1.5 text-stone-900 outline-none focus:border-[#4A90E2] privacy-blur"
                   />
+
+                  {/* Delete button (top-left on Row 1 on mobile, far-left on desktop) */}
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(item.id)}
+                    className="order-2 sm:order-6 w-8 h-8 sm:w-7 sm:h-7 text-xs text-[#C62828] font-bold hover:bg-[#FFEBEE] rounded-lg border border-transparent hover:border-[#FFCDD2] flex items-center justify-center cursor-pointer transition shrink-0"
+                    title="מחק סעיף"
+                    aria-label="מחק סעיף"
+                  >
+                    ✕
+                  </button>
 
                   {/* Category Dropdown Selector */}
                   <select
                     value={categoryKey}
                     onChange={(e) => onMoveCategory && onMoveCategory(categoryKey, item.id, e.target.value)}
-                    className="bg-white border border-[#DDD6CA] text-[10px] sm:text-xs font-bold text-stone-600 rounded-lg px-1 sm:px-1.5 py-1.5 outline-none focus:border-[#4A90E2] cursor-pointer privacy-blur"
+                    className="order-4 sm:order-3 flex-1 sm:flex-initial bg-white border border-[#DDD6CA] text-[11px] sm:text-xs font-bold text-stone-600 rounded-lg px-1.5 py-2 sm:py-1.5 outline-none focus:border-[#4A90E2] cursor-pointer privacy-blur"
                     title="העבר לקטגוריה אחרת"
                   >
                     {BUDGET_CATEGORIES.map(cat => (
@@ -222,7 +257,7 @@ export default function BudgetItemEditor({
                   <select
                     value={itemCurrency}
                     onChange={(e) => handleCurrency(item.id, e.target.value)}
-                    className="bg-white border border-[#DDD6CA] text-[10px] sm:text-xs font-bold text-stone-700 rounded-lg px-1 sm:px-1.5 py-1.5 outline-none focus:border-[#4A90E2] cursor-pointer shrink-0"
+                    className="order-5 sm:order-4 bg-white border border-[#DDD6CA] text-[11px] sm:text-xs font-bold text-stone-700 rounded-lg px-1.5 py-2 sm:py-1.5 outline-none focus:border-[#4A90E2] cursor-pointer shrink-0"
                     title="בחר מטבע"
                   >
                     {CURRENCY_LIST.map(cur => (
@@ -235,31 +270,22 @@ export default function BudgetItemEditor({
                   {/* Amount input */}
                   <input
                     type={isPrivacyMode ? "password" : "number"}
+                    min="0"
                     step="any"
                     value={isPrivacyMode ? '••••••' : (item.amount ?? '')}
                     readOnly={isPrivacyMode}
                     onChange={(e) => !isPrivacyMode && handleAmount(item.id, e.target.value)}
                     placeholder={isPrivacyMode ? '••••' : '0'}
-                    className="w-16 sm:w-20 bg-white border border-[#DDD6CA] text-xs font-bold text-[#2E7D32] rounded-lg px-1.5 sm:px-2 py-1.5 outline-none focus:border-[#4A90E2] privacy-blur text-left"
+                    className={`order-6 sm:order-5 w-20 bg-white border border-[#DDD6CA] text-xs font-bold ${totalColorClass} rounded-lg px-2 py-2 sm:py-1.5 outline-none focus:border-[#4A90E2] privacy-blur text-left`}
                   />
-
-                  {/* Delete button */}
-                  <button 
-                    type="button"
-                    onClick={() => handleDelete(item.id)} 
-                    className="w-6 h-6 sm:w-7 sm:h-7 text-xs text-[#C62828] font-bold hover:bg-[#FFEBEE] rounded-lg border border-transparent hover:border-[#FFCDD2] flex items-center justify-center cursor-pointer transition shrink-0"
-                    title="מחק סעיף"
-                  >
-                    ✕
-                  </button>
                 </div>
 
                 {/* Conversion row if item currency differs from roomCurrency */}
                 {isDifferentCurrency && (
                   <div className="flex items-center justify-end px-2 text-[10px] text-stone-500 font-medium">
-                    <span>שווה ערך ב-{SUPPORTED_CURRENCIES[roomCurrency]?.symbol || '₪'}:&nbsp;</span>
+                    <span>שווה ערך ב-{SUPPORTED_CURRENCIES[normalizedRoomCurrency]?.symbol || '₪'}:&nbsp;</span>
                     <span className="font-bold text-stone-700 privacy-blur">
-                      ≈ {fmtCurrency(convertCurrency(item.amount || 0, item.currency || 'ILS', roomCurrency, rates), roomCurrency, isPrivacyMode)}
+                      ≈ {fmtCurrency(convertCurrency(Math.max(0, parseFloat(item.amount) || 0), item.currency || 'ILS', normalizedRoomCurrency, rates), normalizedRoomCurrency, isPrivacyMode)}
                     </span>
                   </div>
                 )}
@@ -272,7 +298,7 @@ export default function BudgetItemEditor({
       <button
         type="button"
         onClick={handleAdd}
-        className="w-full mt-3 py-2 bg-[#FAF7F2] hover:bg-[#F2ECE1] text-xs text-stone-700 font-bold rounded-lg border border-dashed border-[#DDD6CA] transition cursor-pointer flex items-center justify-center gap-1"
+        className="w-full mt-3 py-2.5 sm:py-2 bg-[#FAF7F2] hover:bg-[#F2ECE1] text-xs text-stone-700 font-bold rounded-lg border border-dashed border-[#DDD6CA] transition cursor-pointer flex items-center justify-center gap-1"
       >
         <span>+</span>
         <span>הוסף סעיף</span>

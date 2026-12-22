@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   doc,
   updateDoc,
@@ -17,14 +17,9 @@ import { useExchangeRates } from './utils/exchangeRates';
 
 import LoginView from './components/auth/LoginView';
 import RoomLobby from './components/room/RoomLobby';
-import RoomSettingsModal from './components/room/RoomSettingsModal';
 import Header from './components/layout/Header';
 import MonthSelector from './components/layout/MonthSelector';
 import DashboardModule from './components/dashboard/DashboardModule';
-import CalculatorsModule from './components/calculators/CalculatorsModule';
-import AIAdvisorTab from './components/ai/AIAdvisorTab';
-import DataEntryModule from './components/data/DataEntryModule';
-import DataExport from './components/data/DataExport';
 import ErrorBoundary from './components/common/ErrorBoundary';
 
 import { PrivacyContext } from './context/PrivacyContext';
@@ -32,6 +27,21 @@ import { ThemeContext } from './context/ThemeContext';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { FinancialDataProvider } from './context/FinancialDataContext';
 import { DEFAULT_MONTHS } from './constants/initialData';
+
+const CalculatorsModule = lazy(() => import('./components/calculators/CalculatorsModule'));
+const AIAdvisorTab = lazy(() => import('./components/ai/AIAdvisorTab'));
+const DataEntryModule = lazy(() => import('./components/data/DataEntryModule'));
+const DataExport = lazy(() => import('./components/data/DataExport'));
+const RoomSettingsModal = lazy(() => import('./components/room/RoomSettingsModal'));
+
+function TabLoadingFallback() {
+  return (
+    <div className="bg-[#FFFFFF] border border-[#E8E2D8] rounded-2xl p-8 shadow-xs flex flex-col items-center justify-center min-h-[260px] space-y-3">
+      <div className="w-9 h-9 border-3 border-[#2E7D32] border-t-transparent rounded-full animate-spin"></div>
+      <p className="text-stone-600 font-bold text-xs">טוען מסך...</p>
+    </div>
+  );
+}
 
 const VALID_MONTH_REGEX = /^\d{2}\/\d{4}$/;
 const LAST_ROOM_SESSION_KEY = 'fin_tracker_active_room_id';
@@ -507,114 +517,118 @@ function AppInner({
                 />
               )}
 
-              {activeTab === 'calculators' && (
-                <CalculatorsModule 
-                  calculatorsData={calculatorsData}
-                  onUpdateData={updateCalculatorData}
-                  accounts={accounts}
-                  selectedMonth={selectedMonth}
-                  monthsList={monthsList}
-                  users={roomMembers}
-                  roomStats={roomStats}
-                  budgetTotals={budgetTotals}
-                  isSingleMember={isSingleMember}
-                  activeUserId={authUser?.uid}
-                  isPrivacyMode={isPrivacyMode}
-                  roomCurrency={roomCurrency}
-                  rates={exchangeRates}
-                />
-              )}
+              <Suspense fallback={<TabLoadingFallback />}>
+                {activeTab === 'calculators' && (
+                  <CalculatorsModule 
+                    calculatorsData={calculatorsData}
+                    onUpdateData={updateCalculatorData}
+                    accounts={accounts}
+                    selectedMonth={selectedMonth}
+                    monthsList={monthsList}
+                    users={roomMembers}
+                    roomStats={roomStats}
+                    budgetTotals={budgetTotals}
+                    isSingleMember={isSingleMember}
+                    activeUserId={authUser?.uid}
+                    isPrivacyMode={isPrivacyMode}
+                    roomCurrency={roomCurrency}
+                    rates={exchangeRates}
+                  />
+                )}
 
-              {activeTab === 'ai_advisor' && (
-                <AIAdvisorTab 
-                  roomStats={roomStats} 
-                  budgetTotals={budgetTotals} 
-                  budget={budget}
-                  accounts={accounts} 
-                  selectedMonth={selectedMonth}
-                  monthsList={monthsList}
-                  users={roomMembers}
-                  isSingleMember={isSingleMember}
-                  isPrivacyMode={isPrivacyMode}
-                  roomCurrency={roomCurrency}
-                  rates={exchangeRates}
-                  tasks={tasks}
-                  onUpdateTasks={handleUpdateTasks}
-                />
-              )}
+                {activeTab === 'ai_advisor' && (
+                  <AIAdvisorTab 
+                    roomStats={roomStats} 
+                    budgetTotals={budgetTotals} 
+                    budget={budget}
+                    accounts={accounts} 
+                    selectedMonth={selectedMonth}
+                    monthsList={monthsList}
+                    users={roomMembers}
+                    isSingleMember={isSingleMember}
+                    isPrivacyMode={isPrivacyMode}
+                    roomCurrency={roomCurrency}
+                    rates={exchangeRates}
+                    tasks={tasks}
+                    onUpdateTasks={handleUpdateTasks}
+                  />
+                )}
 
-              {activeTab === 'data_entry' && (
-                <DataEntryModule 
-                  selectedMonth={selectedMonth}
-                  setSelectedMonth={setSelectedMonth}
-                  monthsList={monthsList}
-                  onAddNewMonth={handleAddNewMonth}
-                  onDeleteMonth={handleDeleteMonth}
-                  activeRoomAccounts={accounts}
-                  users={roomMembers}
-                  activeUserId={authUser?.uid}
-                  isSingleMember={isSingleMember}
-                  handleAccountNameChange={handleAccountNameChange}
-                  handleAccountCurrencyChange={handleAccountCurrencyChange}
-                  handleAccountCategoryChange={handleAccountCategoryChange}
-                  handleReorderAccount={handleReorderAccount}
-                  handleMoveAccountToPosition={handleMoveAccountToPosition}
-                  handleBalanceChange={handleBalanceChange}
-                  handleRemoveAccountFromMonth={handleRemoveAccountFromMonth}
-                  handleDeleteAccountCompletely={handleDeleteAccountCompletely}
-                  handleAddAccount={onAddAccount}
-                  setAccounts={setAccounts}
-                  syncAccountToCloud={syncAccountToCloud}
-                  handleToggleFlagAccount={handleToggleFlagAccount}
-                  isPrivacyMode={isPrivacyMode}
-                  roomCurrency={roomCurrency}
-                  rates={exchangeRates}
-                />
-              )}
+                {activeTab === 'data_entry' && (
+                  <DataEntryModule 
+                    selectedMonth={selectedMonth}
+                    setSelectedMonth={setSelectedMonth}
+                    monthsList={monthsList}
+                    onAddNewMonth={handleAddNewMonth}
+                    onDeleteMonth={handleDeleteMonth}
+                    activeRoomAccounts={accounts}
+                    users={roomMembers}
+                    activeUserId={authUser?.uid}
+                    isSingleMember={isSingleMember}
+                    handleAccountNameChange={handleAccountNameChange}
+                    handleAccountCurrencyChange={handleAccountCurrencyChange}
+                    handleAccountCategoryChange={handleAccountCategoryChange}
+                    handleReorderAccount={handleReorderAccount}
+                    handleMoveAccountToPosition={handleMoveAccountToPosition}
+                    handleBalanceChange={handleBalanceChange}
+                    handleRemoveAccountFromMonth={handleRemoveAccountFromMonth}
+                    handleDeleteAccountCompletely={handleDeleteAccountCompletely}
+                    handleAddAccount={onAddAccount}
+                    setAccounts={setAccounts}
+                    syncAccountToCloud={syncAccountToCloud}
+                    handleToggleFlagAccount={handleToggleFlagAccount}
+                    isPrivacyMode={isPrivacyMode}
+                    roomCurrency={roomCurrency}
+                    rates={exchangeRates}
+                  />
+                )}
 
-              {activeTab === 'export' && (
-                <DataExport 
-                  accounts={accounts} 
-                  budget={budget} 
-                  monthsList={monthsList} 
-                  users={roomMembers}
-                  syncAccountToCloud={syncAccountToCloud}
-                  deleteAccountFromCloud={deleteAccountFromCloud}
-                  syncBudgetToCloud={syncBudgetToCloud}
-                  syncMonthsToCloud={syncMonthsToCloud}
-                  setAccounts={setAccounts}
-                  setBudget={setBudget}
-                  setMonthsList={setMonthsList}
-                  setSelectedPersonalUserId={setSelectedPersonalUserId}
-                  authUser={authUser}
-                  calculatorsData={calculatorsData}
-                  setCalculatorsData={setCalculatorsData}
-                  syncCalculatorsToCloud={syncCalculatorsToCloud}
-                  tasks={tasks}
-                  setTasks={setTasks}
-                  syncTasksToCloud={syncTasksToCloud}
-                  roomName={currentRoom?.name}
-                  currentRoom={currentRoom}
-                  selectedMonth={selectedMonth}
-                  setSelectedMonth={setSelectedMonth}
-                  isPrivacyMode={isPrivacyMode}
-                  isDarkMode={isDarkMode}
-                />
-              )}
+                {activeTab === 'export' && (
+                  <DataExport 
+                    accounts={accounts} 
+                    budget={budget} 
+                    monthsList={monthsList} 
+                    users={roomMembers}
+                    syncAccountToCloud={syncAccountToCloud}
+                    deleteAccountFromCloud={deleteAccountFromCloud}
+                    syncBudgetToCloud={syncBudgetToCloud}
+                    syncMonthsToCloud={syncMonthsToCloud}
+                    setAccounts={setAccounts}
+                    setBudget={setBudget}
+                    setMonthsList={setMonthsList}
+                    setSelectedPersonalUserId={setSelectedPersonalUserId}
+                    authUser={authUser}
+                    calculatorsData={calculatorsData}
+                    setCalculatorsData={setCalculatorsData}
+                    syncCalculatorsToCloud={syncCalculatorsToCloud}
+                    tasks={tasks}
+                    setTasks={setTasks}
+                    syncTasksToCloud={syncTasksToCloud}
+                    roomName={currentRoom?.name}
+                    currentRoom={currentRoom}
+                    selectedMonth={selectedMonth}
+                    setSelectedMonth={setSelectedMonth}
+                    isPrivacyMode={isPrivacyMode}
+                    isDarkMode={isDarkMode}
+                  />
+                )}
+              </Suspense>
             </ErrorBoundary>
           </main>
         </div>
 
         {/* Room Settings Modal */}
         {showManageRoomModal && (
-          <RoomSettingsModal
-            currentRoom={currentRoom}
-            authUser={authUser}
-            onClose={() => setShowManageRoomModal(false)}
-            onUpdateRoom={(updated) => setCurrentRoom(updated)}
-            onDeleteRoom={exitRoom}
-            onLeaveRoom={exitRoom}
-          />
+          <Suspense fallback={null}>
+            <RoomSettingsModal
+              currentRoom={currentRoom}
+              authUser={authUser}
+              onClose={() => setShowManageRoomModal(false)}
+              onUpdateRoom={(updated) => setCurrentRoom(updated)}
+              onDeleteRoom={exitRoom}
+              onLeaveRoom={exitRoom}
+            />
+          </Suspense>
         )}
       </div>
     </FinancialDataProvider>

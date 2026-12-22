@@ -8,7 +8,9 @@ export default function MonthSelector({ selectedMonth, setSelectedMonth, monthsL
         <select
           value={selectedMonth}
           onChange={(e) => setSelectedMonth(e.target.value)}
-          className="bg-[#FAF7F2] hover:bg-[#F2ECE1] border border-[#DDD6CA] text-stone-900 text-xs font-bold rounded-xl px-3 py-1.5 outline-none focus:border-[#4A90E2] cursor-pointer transition shadow-2xs"
+          data-privacy-exempt="true"
+          aria-label="חודש מוצג בדשבורד"
+          className="bg-[#FAF7F2] hover:bg-[#F2ECE1] border border-[#DDD6CA] text-stone-900 text-xs font-bold rounded-xl px-3 py-1.5 outline-none focus:border-[#4A90E2] cursor-pointer transition shadow-xs"
         >
           {monthsList.map(m => (
             <option key={m} value={m}>{m}</option>

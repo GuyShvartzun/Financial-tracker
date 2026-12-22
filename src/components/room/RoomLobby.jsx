@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { collection, doc, setDoc } from 'firebase/firestore';
 import { db } from '../../config/firebase';
 import { deleteRoomFromFirestore, leaveRoomInFirestore } from '../../utils/roomService';
@@ -22,6 +22,19 @@ export default function RoomLobby({
   const [roomToLeave, setRoomToLeave] = useState(null);
   const [isLeavingRoom, setIsLeavingRoom] = useState(false);
   const [leaveError, setLeaveError] = useState('');
+
+  useEffect(() => {
+    if (!showCreateModal && !roomToDelete && !roomToLeave) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (!isCreating) setShowCreateModal(false);
+        if (!isDeletingRoom) setRoomToDelete(null);
+        if (!isLeavingRoom) setRoomToLeave(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCreateModal, roomToDelete, roomToLeave, isCreating, isDeletingRoom, isLeavingRoom]);
 
   const handleCreateRoom = async (e) => {
     e.preventDefault();
@@ -104,7 +117,7 @@ export default function RoomLobby({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-stone-800 font-['Calibri',sans-serif] dir-rtl text-right flex flex-col" dir="rtl">
+    <div className="min-h-screen bg-[#FAF7F2] text-stone-800 font-sans text-right flex flex-col" dir="rtl">
       {/* Top Header */}
       <header className="bg-[#FFFFFF]/90 border-b border-[#E8E2D8] sticky top-0 z-40 backdrop-blur-md px-4 sm:px-6 py-3 sm:py-4 shadow-sm">
         <div className="max-w-6xl mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 sm:gap-4">
@@ -121,7 +134,7 @@ export default function RoomLobby({
           <div className="flex items-center gap-2 sm:gap-3 bg-[#FAF7F2] p-1 sm:p-1.5 rounded-xl border border-[#E8E2D8]">
             <div className="flex items-center gap-2 px-1 sm:px-2">
               {authUser?.photoURL ? (
-                <img src={authUser.photoURL} alt="profile" className="w-7 h-7 sm:w-8 sm:h-8 rounded-full shadow-sm" />
+                <img src={authUser.photoURL} alt="profile" referrerPolicy="no-referrer" className="w-7 h-7 sm:w-8 sm:h-8 rounded-full shadow-sm" />
               ) : (
                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#81C784] text-white flex items-center justify-center font-bold text-xs sm:text-sm shadow-sm">
                   {authUser?.displayName?.[0] || 'U'}
@@ -133,6 +146,7 @@ export default function RoomLobby({
               </div>
             </div>
             <button
+              type="button"
               onClick={onLogout}
               className="text-xs bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#C62828] font-bold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-[#EF9A9A] transition shadow-xs cursor-pointer"
             >
@@ -153,6 +167,7 @@ export default function RoomLobby({
           </div>
 
           <button
+            type="button"
             onClick={() => {
               setNewRoomName('מעקב פיננסי');
               setErrorMsg('');
@@ -166,7 +181,7 @@ export default function RoomLobby({
         </div>
 
         {rooms.length === 0 ? (
-          <div className="bg-[#FFFFFF] border border-[#E8E2D8] rounded-3xl p-12 text-center max-w-lg mx-auto shadow-sm space-y-5">
+          <div className="bg-[#FFFFFF] border border-[#E8E2D8] rounded-3xl p-8 sm:p-12 text-center max-w-lg mx-auto shadow-sm space-y-5">
             <div className="w-20 h-20 bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9] rounded-3xl flex items-center justify-center text-4xl mx-auto shadow-xs">
               📊
             </div>
@@ -176,6 +191,7 @@ export default function RoomLobby({
               תוכל לפתוח חדר משלך או לבקש מחבר/שותף להזמין אותך באמצעות כתובת המייל שלך.
             </p>
             <button
+              type="button"
               onClick={() => {
                 setNewRoomName('מעקב פיננסי');
                 setErrorMsg('');
@@ -221,7 +237,7 @@ export default function RoomLobby({
                             setDeleteError('');
                             setRoomToDelete(room);
                           }}
-                          className="text-stone-400 hover:text-[#C62828] hover:bg-[#FFEBEE] p-1.5 rounded-xl border border-transparent hover:border-[#FFCDD2] transition cursor-pointer text-sm"
+                          className="text-stone-400 hover:text-[#C62828] hover:bg-[#FFEBEE] p-2 rounded-xl border border-transparent hover:border-[#FFCDD2] transition cursor-pointer text-sm"
                           title="מחק חדר לצמיתות"
                         >
                           🗑️
@@ -234,7 +250,7 @@ export default function RoomLobby({
                             setLeaveError('');
                             setRoomToLeave(room);
                           }}
-                          className="text-stone-400 hover:text-amber-800 hover:bg-amber-50 p-1.5 rounded-xl border border-transparent hover:border-amber-200 transition cursor-pointer text-sm"
+                          className="text-stone-400 hover:text-amber-800 hover:bg-amber-50 p-2 rounded-xl border border-transparent hover:border-amber-200 transition cursor-pointer text-sm"
                           title="עזוב חדר זה"
                         >
                           🚪
@@ -258,7 +274,7 @@ export default function RoomLobby({
                             title={m.email}
                           >
                             {m.photoURL ? (
-                              <img src={m.photoURL} alt="" className="w-4 h-4 rounded-full" />
+                              <img src={m.photoURL} alt="" referrerPolicy="no-referrer" className="w-4 h-4 rounded-full" />
                             ) : (
                               <div className="w-4 h-4 rounded-full bg-[#81C784] text-white flex items-center justify-center text-[9px] font-bold">
                                 {(m.displayName || m.name)?.[0] || 'U'}
@@ -272,6 +288,7 @@ export default function RoomLobby({
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => onSelectRoom(room)}
                     className="w-full mt-2 bg-[#FAF7F2] hover:bg-[#E8F5E9] text-[#2E7D32] hover:text-[#1B5E20] border border-[#C8E6C9] font-bold py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                   >
@@ -287,13 +304,24 @@ export default function RoomLobby({
 
       {/* Create Room Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-[#E8E2D8] max-w-md w-full p-6 space-y-5 animate-in fade-in zoom-in duration-150">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="פתיחת חדר פיננסי חדש"
+          onClick={() => !isCreating && setShowCreateModal(false)}
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl shadow-2xl border border-[#E8E2D8] max-w-md w-full p-6 space-y-5 animate-fade-in"
+          >
             <div className="flex items-center justify-between border-b border-[#E8E2D8] pb-3">
               <h3 className="text-lg font-black text-stone-900">פתיחת חדר פיננסי חדש</h3>
               <button
+                type="button"
                 onClick={() => setShowCreateModal(false)}
                 className="text-stone-400 hover:text-stone-600 p-1 text-lg font-bold cursor-pointer"
+                aria-label="סגור"
               >
                 ✕
               </button>
@@ -345,20 +373,32 @@ export default function RoomLobby({
           </div>
         </div>
       )}
+
       {/* Delete Room Confirmation Modal */}
       {roomToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-[#FFCDD2] max-w-md w-full p-6 space-y-5 animate-in fade-in zoom-in duration-150">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="מחיקת חדר לצמיתות"
+          onClick={() => !isDeletingRoom && setRoomToDelete(null)}
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl shadow-2xl border border-[#FFCDD2] max-w-md w-full p-6 space-y-5 animate-fade-in"
+          >
             <div className="flex items-center justify-between border-b border-[#E8E2D8] pb-3">
               <div className="flex items-center gap-2 text-[#C62828]">
                 <span className="text-xl">🗑️</span>
                 <h3 className="text-lg font-black text-stone-900">מחיקת חדר לצמיתות</h3>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   if (!isDeletingRoom) setRoomToDelete(null);
                 }}
                 className="text-stone-400 hover:text-stone-600 p-1 text-lg font-bold cursor-pointer"
+                aria-label="סגור"
               >
                 ✕
               </button>
@@ -406,18 +446,29 @@ export default function RoomLobby({
 
       {/* Leave Room Confirmation Modal */}
       {roomToLeave && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl shadow-2xl border border-amber-200 max-w-md w-full p-6 space-y-5 animate-in fade-in zoom-in duration-150">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="עזיבת חדר משותף"
+          onClick={() => !isLeavingRoom && setRoomToLeave(null)}
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl shadow-2xl border border-amber-200 max-w-md w-full p-6 space-y-5 animate-fade-in"
+          >
             <div className="flex items-center justify-between border-b border-[#E8E2D8] pb-3">
               <div className="flex items-center gap-2 text-amber-800">
                 <span className="text-xl">🚪</span>
                 <h3 className="text-lg font-black text-stone-900">עזיבת חדר משותף</h3>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   if (!isLeavingRoom) setRoomToLeave(null);
                 }}
                 className="text-stone-400 hover:text-stone-600 p-1 text-lg font-bold cursor-pointer"
+                aria-label="סגור"
               >
                 ✕
               </button>

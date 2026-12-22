@@ -1147,7 +1147,7 @@ export default function DataExport({
   };
 
   return (
-    <div className="bg-[#FFFFFF] dark:bg-[#1E1E1E] border border-[#E8E2D8] dark:border-stone-800 p-6 rounded-2xl space-y-6 shadow-xs max-w-2xl mx-auto font-['Calibri',sans-serif] dir-rtl text-right transition-colors" dir="rtl">
+    <div className="bg-[#FFFFFF] dark:bg-[#1E1E1E] border border-[#E8E2D8] dark:border-stone-800 p-6 rounded-2xl space-y-6 shadow-xs max-w-2xl mx-auto font-sans text-right transition-colors" dir="rtl">
       <div>
         <h2 className="text-xl font-black text-stone-900 dark:text-stone-100">ייצוא, גיבוי וייבוא נתונים</h2>
         <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
@@ -1237,8 +1237,8 @@ export default function DataExport({
 
       {/* User Mapping Modal (Step 2 of Import) */}
       {showMappingModal && pendingImportData && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl shadow-2xl border border-[#E8E2D8] dark:border-stone-800 max-w-lg w-full p-6 space-y-5 text-right font-['Calibri',sans-serif]" dir="rtl">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl shadow-2xl border border-[#E8E2D8] dark:border-stone-800 max-w-lg w-full p-6 space-y-5 text-right font-sans" dir="rtl">
             <div className="flex items-center justify-between border-b border-[#E8E2D8] dark:border-stone-800 pb-3">
               <div className="flex items-center gap-2">
                 <span className="text-xl">🔄</span>
