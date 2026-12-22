@@ -75,7 +75,28 @@ describe('Stage 4: AI Advisor (Anonymize, Multi-Turn Chat & 1-Click Action Tasks
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
-    localStorage.setItem('fin_tracker_gemini_api_key', 'test-api-key-123');
+    localStorage.setItem('gemini_api_key', 'test-api-key-123');
+  });
+
+  it('automatically displays the step-by-step API key guide when no Gemini key is saved', () => {
+    localStorage.clear();
+    renderWithPrivacy(
+      <AIAdvisorTab
+        roomStats={{ netWorth: 100000, liquid: 50000, nonLiquid: 50000, liabilities: 0, emergencyMonths: 5 }}
+        budgetTotals={{ totalIncome: 15000, totalFixed: 6000, totalVar: 4000, totalSavings: 5000, fixedPct: 40, varPct: 26.7, savingsPct: 33.3 }}
+        accounts={[]}
+        selectedMonth="08/2026"
+        monthsList={['08/2026']}
+        users={[{ uid: 'u1', displayName: 'גיא' }]}
+        isSingleMember={true}
+        tasks={[]}
+        onUpdateTasks={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/איך מוצאים או יוצרים מפתח API/i)).toBeInTheDocument();
+    expect(screen.getByText(/Create API key/i)).toBeInTheDocument();
+    expect(screen.getByText(/gemini-4-neon/i)).toBeInTheDocument();
   });
 
   it('extracts clean action items from markdown audit reports', () => {

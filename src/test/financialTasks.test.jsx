@@ -214,7 +214,7 @@ describe('AIAdvisorTab with Task List integration', () => {
 
     // Check header and badge exist
     expect(screen.getByText('יועץ פיננסי')).toBeInTheDocument();
-    expect(screen.getByText('Gemini 2.5 Flash')).toBeInTheDocument();
+    expect(screen.getByText('Gemini 4 Neon')).toBeInTheDocument();
 
     // Check both sub tabs
     const advisorSubTab = screen.getByRole('button', { name: /דוח וצ'אט יועץ AI/ });

@@ -210,7 +210,7 @@ export default function AIAdvisorTab({
   const [auditError, setAuditError] = useState('');
   const [isGeneratingAudit, setIsGeneratingAudit] = useState(false);
   const [activeModelLabel, setActiveModelLabel] = useState(() => getActiveGeminiModelLabel());
-  const [showKeySettings, setShowKeySettings] = useState(false);
+  const [showKeySettings, setShowKeySettings] = useState(() => !hasGeminiApiKey());
   const [apiKeyInput, setApiKeyInput] = useState(() => getGeminiApiKey());
   const [keyConfigured, setKeyConfigured] = useState(() => hasGeminiApiKey());
   const [keySavedNotice, setKeySavedNotice] = useState(false);
@@ -506,22 +506,58 @@ ${snapshot}`;
             {showKeySettings && (
               <form
                 onSubmit={handleSaveApiKey}
-                className="bg-[#FAF7F2] border border-[#DDD6CA] rounded-2xl p-4 space-y-3"
+                className="bg-[#FAF7F2] border border-[#DDD6CA] rounded-2xl p-4 space-y-3.5"
               >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="text-xs font-bold text-stone-800">הגדרת מפתח Gemini API אישי (נשמר בדפדפן בלבד)</div>
+                  <div className="text-xs sm:text-sm font-bold text-stone-900 flex items-center gap-1.5">
+                    <KeyRound className="w-4 h-4 text-[#2E7D32]" />
+                    <span>הגדרת מפתח Gemini API אישי (נשמר במכשיר בלבד)</span>
+                  </div>
                   <a
                     href="https://aistudio.google.com/apikey"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[11px] font-bold text-blue-700 hover:underline"
+                    className="inline-flex items-center gap-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-xl text-[11px] font-bold transition"
                   >
-                    קבל מפתח חינמי ב-Google AI Studio ↗
+                    <span>פתח את Google AI Studio ↗</span>
                   </a>
                 </div>
+
+                {/* Step-by-step Hebrew guide for finding/creating the API key */}
+                <div className="bg-white border border-[#E8E2D8] rounded-xl p-3 sm:p-3.5 space-y-2 text-[11px] sm:text-xs text-stone-700 leading-relaxed">
+                  <div className="font-bold text-stone-900">איך מוצאים או יוצרים מפתח API? (פחות מדקה):</div>
+                  <ol className="list-decimal list-inside space-y-1.5 pr-0.5">
+                    <li>
+                      היכנס לקישור{' '}
+                      <a
+                        href="https://aistudio.google.com/apikey"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-blue-700 underline"
+                      >
+                        aistudio.google.com/apikey
+                      </a>{' '}
+                      והתחבר עם חשבון ה-Google שלך <span className="text-stone-500">(המפתח מונפק ב-Google AI Studio, לא באפליקציית הצ׳אט הרגילה של Gemini)</span>.
+                    </li>
+                    <li>
+                      לחץ על <strong>Create API key</strong> (צור מפתח API), בחר פרויקט קיים או צור פרויקט חדש.
+                    </li>
+                    <li>
+                      אם כבר יצרת מפתח בעבר, תמצא אותו באותו עמוד תחת <strong>API Keys</strong> (מקובץ לפי פרויקט).
+                    </li>
+                    <li>
+                      לחץ <strong>Copy</strong> להעתקת המפתח (מחרוזת שמתחילה ב-<code>AIza...</code>), הדבק בשדה למטה ולחץ <strong>שמור מפתח</strong>.
+                    </li>
+                  </ol>
+                  <div className="bg-blue-50/70 border border-blue-200/80 rounded-lg px-2.5 py-2 text-[11px] text-blue-900">
+                    <strong>מודל פעיל — Gemini 4 Neon:</strong> המערכת פונה תחילה למודל העדכני <code>gemini-4-neon</code> (זמין ב-Paid Tier או עם קרדיטים של Google AI Pro/Ultra ב-AI Studio). אם המפתח שלך במסלול החינמי, המערכת תעבור אוטומטית למודל החינמי <strong>Gemini Helium / Hydrogen</strong>.
+                  </div>
+                </div>
+
                 <p className="text-[11px] text-stone-500 leading-relaxed">
-                  המפתח נשמר מקומית ב-<code>localStorage</code> במכשיר שלך בלבד ולא נשמר בקוד או בענן.
+                  אבטחה: המפתח נשמר מקומית בדפדפן שלך בלבד (<code>localStorage</code>) ואינו נשמר בקוד או ב-Firebase.
                 </p>
+
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="password"
