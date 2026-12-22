@@ -11,6 +11,8 @@ import AIAdvisorTab, {
 import FinancialTaskList, { computeNextRecurringDate } from '../components/tasks/FinancialTaskList';
 import DataEntryModule from '../components/data/DataEntryModule';
 import ComprehensiveMortgageAndLoanCalculator from '../components/calculators/ComprehensiveMortgageAndLoanCalculator';
+import DemographicBox, { estimateWealthPercentile } from '../components/dashboard/DemographicBox';
+import { CBS_AGE_DATA, CBS_AGE_DATA_ALL_ISRAEL } from '../constants/cbsData';
 import { FormattedText } from '../utils/textParser';
 import * as geminiModule from '../utils/gemini';
 
@@ -382,3 +384,48 @@ describe('Stage 4: Text Parser Multi-Currency Privacy & Numbered Lists', () => {
     expect(blurred).toContain('€1,200');
   });
 });
+
+describe('2026 CBS / BOI / UBS Benchmarks & Log-Normal Percentiles', () => {
+  it('maintains strict arithmetic consistency (liquid + nonLiquid = total, median < avg) across all brackets', () => {
+    for (const dataset of [CBS_AGE_DATA, CBS_AGE_DATA_ALL_ISRAEL]) {
+      for (const householdType of ['couple', 'single']) {
+        for (const bracket of Object.values(dataset[householdType])) {
+          expect(bracket.avgLiquid + bracket.avgNonLiquid).toBe(bracket.avgTotal);
+          expect(bracket.medianLiquid + bracket.medianNonLiquid).toBe(bracket.medianTotal);
+          expect(bracket.medianTotal).toBeLessThan(bracket.avgTotal);
+          expect(bracket.medianLiquid).toBeLessThan(bracket.avgLiquid);
+          expect(bracket.medianNonLiquid).toBeLessThan(bracket.avgNonLiquid);
+        }
+      }
+    }
+  });
+
+  it('anchors log-normal wealth percentile at exact 50% for median and ~70-75% for mean', () => {
+    expect(estimateWealthPercentile(235000, 235000, 455000)).toBe(50);
+    const meanPct = estimateWealthPercentile(455000, 235000, 455000);
+    expect(meanPct).toBeGreaterThanOrEqual(68);
+    expect(meanPct).toBeLessThanOrEqual(76);
+    expect(estimateWealthPercentile(0, 235000, 455000)).toBe(1);
+    expect(estimateWealthPercentile(50000000, 235000, 455000)).toBe(99);
+  });
+
+  it('allows toggling between non-Haredi working reference group and All-Israel reference group', () => {
+    renderWithPrivacy(
+      <DemographicBox
+        netWorth={235000}
+        liquid={72000}
+        nonLiquid={163000}
+        isCouple={false}
+        label="השוואה דמוגרפית"
+      />
+    );
+
+    // Default working group 20-29 single avgTotal = 115,000
+    expect(screen.getByText(/115,000/)).toBeInTheDocument();
+
+    // Switch to All-Israel group -> 20-29 single avgTotal = 88,000
+    fireEvent.click(screen.getByRole('button', { name: 'כלל ישראל' }));
+    expect(screen.getByText(/88,000/)).toBeInTheDocument();
+  });
+});
+

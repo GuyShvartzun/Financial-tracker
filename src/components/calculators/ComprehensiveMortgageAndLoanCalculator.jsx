@@ -405,13 +405,13 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
   }, [aggregateResults.combinedMonthlyCashflow]);
 
   return (
-    <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-4 sm:p-6 rounded-2xl space-y-6 shadow-xs font-sans">
+    <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-3.5 sm:p-6 rounded-2xl space-y-6 shadow-xs font-sans max-w-full overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D8] pb-4">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-[#E3F2FD] text-[#1976D2] border border-[#BBDEFB] flex items-center justify-center shrink-0 shadow-xs">
             <Scale className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-lg sm:text-xl font-bold text-stone-900">מחשבון הלוואות ומשכנתה</h3>
             <p className="text-xs text-stone-500 mt-0.5">
               חישוב, תכנון והשוואת לוחות סילוקין להלוואות
@@ -420,11 +420,11 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
         </div>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-6 min-w-0">
         {/* Core Parameters */}
-        <div className="bg-[#FAF7F2] p-4 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-4">
+        <div className="bg-[#FAF7F2] p-3.5 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-4 min-w-0">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
+            <div className="min-w-0">
               <label className="text-xs text-stone-700 font-bold block mb-1">
                 שווי בטוחה / נכס (₪) <span className="text-stone-400 font-normal">(אופציונלי)</span>:
               </label>
@@ -434,11 +434,11 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                 value={safeData.propertyValue ?? ''} 
                 onChange={(e) => handleChange('propertyValue', e.target.value)} 
                 placeholder="לחישוב אחוז מימון (LTV)" 
-                className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
+                className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="text-xs text-stone-700 font-bold block mb-1">
                 הכנסה חודשית פנויה נטו (₪) <span className="text-stone-400 font-normal">(אופציונלי)</span>:
               </label>
@@ -448,14 +448,14 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                 value={safeData.monthlyIncome ?? ''} 
                 onChange={(e) => handleChange('monthlyIncome', e.target.value)} 
                 placeholder="לחישוב יחס החזר (PTI)" 
-                className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
+                className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
               />
             </div>
           </div>
 
-          <div className="pt-3 border-t border-[#E8E2D8]">
+          <div className="pt-3 border-t border-[#E8E2D8] min-w-0">
             <div className="text-xs font-bold text-stone-800 mb-2.5 flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <span>📊</span>
                 <span>הנחות מדדים והצמדות שנתיות צפויות (%):</span>
               </div>
@@ -466,12 +466,12 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* CPI Inflation */}
-              <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#DDD6CA] space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
+              <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#DDD6CA] space-y-1.5 shadow-xs min-w-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <label className="text-[11px] text-stone-800 font-bold block">
                     מדד המחירים לצרכן:
                   </label>
-                  <span className="text-[9px] bg-[#FFF3E0] text-[#E65100] border border-[#FFE0B2] px-1.5 py-0.5 rounded-full font-bold">
+                  <span className="text-[9px] bg-[#FFF3E0] text-[#E65100] border border-[#FFE0B2] px-1.5 py-0.5 rounded-full font-bold shrink-0">
                     אינפלציה
                   </span>
                 </div>
@@ -482,7 +482,7 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                     value={safeData.expectedInflation ?? ''} 
                     onChange={(e) => handleChange('expectedInflation', e.target.value)} 
                     placeholder=""
-                    className="w-full bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition font-mono privacy-blur" 
+                    className="w-full min-w-0 bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition font-mono privacy-blur" 
                   />
                   <span className="absolute left-2.5 top-2.5 text-stone-400 text-xs font-bold">%</span>
                 </div>
@@ -490,12 +490,12 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
               </div>
 
               {/* Construction Inflation */}
-              <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#DDD6CA] space-y-1.5 shadow-xs">
-                <div className="flex items-center justify-between">
+              <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#DDD6CA] space-y-1.5 shadow-xs min-w-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <label className="text-[11px] text-stone-800 font-bold block">
                     מדד תשומות הבנייה:
                   </label>
-                  <span className="text-[9px] bg-[#E3F2FD] text-[#1565C0] border border-[#BBDEFB] px-1.5 py-0.5 rounded-full font-bold">
+                  <span className="text-[9px] bg-[#E3F2FD] text-[#1565C0] border border-[#BBDEFB] px-1.5 py-0.5 rounded-full font-bold shrink-0">
                     תשומות בנייה
                   </span>
                 </div>
@@ -506,7 +506,7 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                     value={safeData.constructionInflation ?? ''} 
                     onChange={(e) => handleChange('constructionInflation', e.target.value)} 
                     placeholder=""
-                    className="w-full bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition font-mono privacy-blur" 
+                    className="w-full min-w-0 bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition font-mono privacy-blur" 
                   />
                   <span className="absolute left-2.5 top-2.5 text-stone-400 text-xs font-bold">%</span>
                 </div>
@@ -517,9 +517,9 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
         </div>
 
         {unconfiguredLinkedTracks.length > 0 && (
-          <div className="bg-[#FFF3E0] border border-[#FFCC80] p-3 rounded-xl text-xs text-[#E65100] font-bold flex items-start gap-2">
-            <span className="text-base leading-none mt-0.5">⚠️</span>
-            <span className="leading-relaxed">
+          <div className="bg-[#FFF3E0] border border-[#FFCC80] p-3 rounded-xl text-xs text-[#E65100] font-bold flex items-start gap-2 min-w-0">
+            <span className="text-base leading-none mt-0.5 shrink-0">⚠️</span>
+            <span className="leading-relaxed min-w-0 break-words">
               שים לב: קיימים מסלולים צמודים אשר שיעור המדד הצפוי שלהם עומד על 0% ({unconfiguredLinkedTracks.join(', ')}). 
               השפעת ההצמדה ולוחות הסילוקין יחושבו במדויק כאשר יוזן שיעור מדד הגדול מ-0%.
             </span>
@@ -528,9 +528,9 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
 
         {/* Peak PTI Warning */}
         {parseFloat(safeData.monthlyIncome) > 0 && aggregateResults.peakPtiRatio > 40 && !isPrivacyMode && (
-          <div className="bg-[#FFEBEE] border border-[#FFCDD2] p-3 rounded-xl text-xs text-[#C62828] font-bold flex items-start gap-2">
-            <span className="text-base leading-none mt-0.5">🚨</span>
-            <span className="leading-relaxed">
+          <div className="bg-[#FFEBEE] border border-[#FFCDD2] p-3 rounded-xl text-xs text-[#C62828] font-bold flex items-start gap-2 min-w-0">
+            <span className="text-base leading-none mt-0.5 shrink-0">🚨</span>
+            <span className="leading-relaxed min-w-0 break-words">
               אזהרת יחס החזר בשיא: ההחזר הצפוי בחודש השיא (חודש {aggregateResults.peakMonth}) מגיע ל-<strong>{aggregateResults.peakPtiRatio.toFixed(1)}%</strong> מההכנסה הפנויה (מעל 40%). מומלץ לבחון הקטנת חשיפה למדד או פריסה ארוכה יותר.
             </span>
           </div>
@@ -539,15 +539,15 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
         {/* 5 Executive Aggregate Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* 1. Initial Monthly Payment */}
-          <div className="bg-[#FFFFFF] border border-[#C8E6C9] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
-            <div>
+          <div className="bg-[#FFFFFF] border border-[#C8E6C9] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
+            <div className="min-w-0">
               <span className="text-[11px] text-stone-500 font-bold block mb-1">החזר חודשי התחלתי</span>
-              <div className="text-xl font-black text-[#2E7D32] privacy-blur">{fmtILS(aggregateResults.totalInitialMonthly, isPrivacyMode)}</div>
+              <div className="text-xl font-black text-[#2E7D32] privacy-blur break-words">{fmtILS(aggregateResults.totalInitialMonthly, isPrivacyMode)}</div>
             </div>
-            <div className="mt-2 pt-2 border-t border-[#E8E2D8]">
+            <div className="mt-2 pt-2 border-t border-[#E8E2D8] min-w-0">
               {parseFloat(safeData.monthlyIncome) > 0 ? (
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border max-w-full break-words ${
                     aggregateResults.ptiRatio <= 35 
                       ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]'
                       : aggregateResults.ptiRatio <= 40
@@ -564,28 +564,28 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
           </div>
           
           {/* 2. Peak Monthly Payment */}
-          <div className="bg-[#FFFFFF] border border-[#FFE0B2] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
-            <div>
+          <div className="bg-[#FFFFFF] border border-[#FFE0B2] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
+            <div className="min-w-0">
               <span className="text-[11px] text-stone-500 font-bold block mb-1">החזר חודשי שיא (צפוי)</span>
-              <div className="text-xl font-black text-[#E65100] privacy-blur">{fmtILS(aggregateResults.totalPeakMonthly, isPrivacyMode)}</div>
+              <div className="text-xl font-black text-[#E65100] privacy-blur break-words">{fmtILS(aggregateResults.totalPeakMonthly, isPrivacyMode)}</div>
             </div>
-            <div className="mt-2 pt-2 border-t border-[#E8E2D8]">
-              <span className="text-[10px] text-stone-500">
+            <div className="mt-2 pt-2 border-t border-[#E8E2D8] min-w-0">
+              <span className="text-[10px] text-stone-500 block break-words">
                 {aggregateResults.peakMonth > 1 ? `שיא בחודש ${aggregateResults.peakMonth} (תחת הצמדות)` : 'תחת אינפלציה מצטברת'}
               </span>
             </div>
           </div>
           
           {/* 3. Total Principal Obligations */}
-          <div className="bg-[#FFFFFF] border border-[#BBDEFB] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
-            <div>
+          <div className="bg-[#FFFFFF] border border-[#BBDEFB] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
+            <div className="min-w-0">
               <span className="text-[11px] text-stone-500 font-bold block mb-1">סך התחייבויות (קרן)</span>
-              <div className="text-xl font-black text-[#1976D2] privacy-blur">{fmtILS(aggregateResults.totalMortgage, isPrivacyMode)}</div>
+              <div className="text-xl font-black text-[#1976D2] privacy-blur break-words">{fmtILS(aggregateResults.totalMortgage, isPrivacyMode)}</div>
             </div>
-            <div className="mt-2 pt-2 border-t border-[#E8E2D8]">
+            <div className="mt-2 pt-2 border-t border-[#E8E2D8] min-w-0">
               {parseFloat(safeData.propertyValue) > 0 ? (
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border max-w-full break-words ${
                     aggregateResults.ltvRatio <= 60
                       ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]'
                       : aggregateResults.ltvRatio <= 75
@@ -602,23 +602,23 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
           </div>
 
           {/* 4. Weighted Average Interest Rate */}
-          <div className="bg-[#FFFFFF] border border-[#E1BEE7] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
-            <div>
+          <div className="bg-[#FFFFFF] border border-[#E1BEE7] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
+            <div className="min-w-0">
               <span className="text-[11px] text-stone-500 font-bold block mb-1">ריבית משוקללת נטו</span>
               <div className="text-xl font-black text-[#7B1FA2] privacy-blur">{isPrivacyMode ? '•••%' : `${aggregateResults.weightedAvgInterest.toFixed(2)}%`}</div>
             </div>
-            <div className="mt-2 pt-2 border-t border-[#E8E2D8]">
+            <div className="mt-2 pt-2 border-t border-[#E8E2D8] min-w-0">
               <span className="text-[10px] text-stone-500">ממוצע משוקלל לפי גודל הקרן</span>
             </div>
           </div>
           
           {/* 5. Total Cost of Financing */}
-          <div className="bg-[#FFFFFF] border border-[#FFCDD2] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
-            <div>
+          <div className="bg-[#FFFFFF] border border-[#FFCDD2] p-4 rounded-2xl flex flex-col justify-between shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
+            <div className="min-w-0">
               <span className="text-[11px] text-stone-500 font-bold block mb-1">עלות מימון (ריבית והצמדה)</span>
-              <div className="text-xl font-black text-[#C62828] privacy-blur">{fmtILS(aggregateResults.totalInterestAndLinkage, isPrivacyMode)}</div>
+              <div className="text-xl font-black text-[#C62828] privacy-blur break-words">{fmtILS(aggregateResults.totalInterestAndLinkage, isPrivacyMode)}</div>
             </div>
-            <div className="mt-2 pt-2 border-t border-[#E8E2D8]">
+            <div className="mt-2 pt-2 border-t border-[#E8E2D8] min-w-0">
               <span className="text-[10px] text-stone-600 block truncate" title={isPrivacyMode ? undefined : `סה"כ להחזר כולל קרן: ${fmtILS(aggregateResults.totalPaidOverall)}`}>
                 סה"כ להחזר: <strong className="privacy-blur">{fmtILS(aggregateResults.totalPaidOverall, isPrivacyMode)}</strong>
               </span>
@@ -628,9 +628,9 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
 
         {/* Combined Household Cashflow Chart & Rate Shock Test */}
         {cashflowChartPoints.length > 1 && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 min-w-0">
             {/* SVG Combined Repayment Curve */}
-            <div className="lg:col-span-2 bg-[#FAF7F2] border border-[#E8E2D8] rounded-2xl p-4 space-y-2.5">
+            <div className="lg:col-span-2 bg-[#FAF7F2] border border-[#E8E2D8] rounded-2xl p-3.5 sm:p-4 space-y-2.5 min-w-0 overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-xs sm:text-sm font-bold text-stone-900">תזרים החזר חודשי משולב לאורך חיי ההלוואות</h4>
                 {hoveredCashflowIdx !== null && cashflowChartPoints[hoveredCashflowIdx] && (
@@ -657,10 +657,10 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                 const areaPath = `${linePath} L ${getX(cashflowChartPoints.length - 1).toFixed(1)} ${(padT + innerH).toFixed(1)} L ${getX(0).toFixed(1)} ${(padT + innerH).toFixed(1)} Z`;
 
                 return (
-                  <div className="w-full overflow-x-auto no-scrollbar">
+                  <div className="w-full max-w-full overflow-x-auto no-scrollbar">
                     <svg
                       viewBox={`0 0 ${W} ${H}`}
-                      className="w-full min-w-[320px] h-40 select-none"
+                      className="w-full max-w-full h-36 sm:h-40 select-none block"
                       onMouseLeave={() => setHoveredCashflowIdx(null)}
                     >
                       {[0, 0.5, 1].map((frac, idx) => {
@@ -708,7 +708,7 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
             </div>
 
             {/* +1% / +2% Interest Rate Shock Stress Test */}
-            <div className="bg-[#FAF7F2] border border-[#E8E2D8] rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+            <div className="bg-[#FAF7F2] border border-[#E8E2D8] rounded-2xl p-3.5 sm:p-4 space-y-3 flex flex-col justify-between min-w-0">
               <div>
                 <h4 className="text-xs sm:text-sm font-bold text-stone-900">מבחן רגישות לעליית ריבית</h4>
                 <p className="text-[11px] text-stone-500 mt-0.5">
@@ -717,8 +717,8 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
               </div>
               <div className="space-y-2">
                 {shockScenarios.map(sc => (
-                  <div key={sc.deltaPct} className="bg-white border border-[#E8E2D8] rounded-xl p-3 space-y-1">
-                    <div className="flex items-center justify-between text-xs font-black">
+                  <div key={sc.deltaPct} className="bg-white border border-[#E8E2D8] rounded-xl p-3 space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs font-black">
                       <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
                         תרחיש +{sc.deltaPct}% ריבית
                       </span>
@@ -726,11 +726,11 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                         +{fmtILS(sc.deltaMonthly, isPrivacyMode)} / חודש
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-stone-600">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-stone-600">
                       <span>החזר התחלתי חדש:</span>
                       <strong className="text-stone-900 privacy-blur">{fmtILS(sc.initialMonthly, isPrivacyMode)}</strong>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-stone-600">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-stone-600">
                       <span>תוספת ריבית כוללת:</span>
                       <strong className="text-[#C62828] privacy-blur">+{fmtILS(sc.deltaInterest, isPrivacyMode)}</strong>
                     </div>
@@ -742,10 +742,10 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
         )}
 
         {/* Tracks List */}
-        <div className="space-y-4">
-          <div className="flex justify-between items-center border-b border-[#E8E2D8] pb-2">
+        <div className="space-y-4 min-w-0">
+          <div className="flex flex-wrap justify-between items-center gap-2 border-b border-[#E8E2D8] pb-2">
             <h4 className="text-sm font-bold text-stone-900">הרכב מסלולי ההלוואה (<span className="privacy-blur">{isPrivacyMode ? '•' : tracks.length}</span> מסלולים)</h4>
-            <span className="text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] px-3 py-1 rounded-full border border-[#C8E6C9]">
+            <span className="text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] px-3 py-1 rounded-full border border-[#C8E6C9] max-w-full">
               סך התחייבות: <span className="privacy-blur">{fmtILS(aggregateResults.totalMortgage, isPrivacyMode)}</span>
             </span>
           </div>
@@ -758,34 +758,35 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
 
           {tracks.map((track, idx) => {
             const trackTypeObj = TRACK_TYPES.find(tt => tt.id === track.trackType);
-            const isLinked = trackTypeObj?.isLinked;
             const metrics = aggregateResults.trackDetails[idx]?.metrics;
             const isScheduleOpen = !!openSchedules[track.id];
 
             const displayMonths = track.months !== undefined && track.months !== null ? track.months : '';
 
             return (
-              <div key={track.id} className="bg-[#FAF7F2] p-4 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-4 relative shadow-xs">
+              <div key={track.id} className="bg-[#FAF7F2] p-3.5 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-4 relative shadow-xs min-w-0 overflow-hidden">
                 {/* Header Row */}
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                    <span className="w-6 h-6 rounded-full bg-[#FFFFFF] text-stone-800 flex items-center justify-center font-bold text-xs border border-[#DDD6CA] shadow-xs">
-                      <span className="privacy-blur">{isPrivacyMode ? '•' : idx + 1}</span>
-                    </span>
-                    <input
-                      type="text"
-                      placeholder="שם הלוואה / מסלול..."
-                      value={track.name || ''}
-                      onChange={(e) => handleUpdateTrack(track.id, 'name', e.target.value)}
-                      className="bg-[#FFFFFF] border border-[#DDD6CA] focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] text-stone-900 font-bold text-xs rounded-xl px-2.5 py-1.5 flex-1 outline-none transition privacy-blur"
-                    />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-1 min-w-[140px]">
+                      <span className="w-6 h-6 rounded-full bg-[#FFFFFF] text-stone-800 flex items-center justify-center font-bold text-xs border border-[#DDD6CA] shadow-xs shrink-0">
+                        <span className="privacy-blur">{isPrivacyMode ? '•' : idx + 1}</span>
+                      </span>
+                      <input
+                        type="text"
+                        placeholder="שם הלוואה / מסלול..."
+                        value={track.name || ''}
+                        onChange={(e) => handleUpdateTrack(track.id, 'name', e.target.value)}
+                        className="bg-[#FFFFFF] border border-[#DDD6CA] focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] text-stone-900 font-bold text-xs rounded-xl px-2.5 py-1.5 flex-1 min-w-0 w-full outline-none transition privacy-blur"
+                      />
+                    </div>
                     {(() => {
                       const linkInfo = getTrackLinkageInfo(track, safeData);
                       return (
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 ${linkInfo.color}`}>
-                          <span>{trackTypeObj?.name || linkInfo.name}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border inline-flex items-center gap-1 max-w-full ${linkInfo.color}`}>
+                          <span className="truncate">{trackTypeObj?.name || linkInfo.name}</span>
                           {linkInfo.isLinked && (
-                            <span className="font-mono bg-white/70 px-1 rounded text-[9px] border border-black/5 privacy-blur">
+                            <span className="font-mono bg-white/70 px-1 rounded text-[9px] border border-black/5 privacy-blur shrink-0">
                               {isPrivacyMode ? '•••%' : `${linkInfo.rate}%`}
                             </span>
                           )}
@@ -797,15 +798,15 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                   <button 
                     type="button"
                     onClick={() => handleDeleteTrack(track.id)} 
-                    className="text-xs bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#C62828] font-bold px-2.5 py-1.5 rounded-xl border border-[#EF9A9A] transition cursor-pointer"
+                    className="self-start sm:self-auto text-xs bg-[#FFEBEE] hover:bg-[#FFCDD2] text-[#C62828] font-bold px-2.5 py-1.5 rounded-xl border border-[#EF9A9A] transition cursor-pointer shrink-0"
                   >
                     הסר מסלול
                   </button>
                 </div>
 
                 {/* Inputs Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
-                  <div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs min-w-0">
+                  <div className="min-w-0">
                     <label className="text-xs text-stone-700 font-bold block mb-1">סכום הקרן (₪):</label>
                     <input 
                       type={isPrivacyMode ? "password" : "number"} 
@@ -813,11 +814,11 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                       value={track.amount ?? ''} 
                       onChange={(e) => handleUpdateTrack(track.id, 'amount', e.target.value)} 
                       placeholder=""
-                      className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
+                      className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
                     />
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label className="text-xs text-stone-700 font-bold block mb-1">תקופה (חודשים):</label>
                     <input 
                       type={isPrivacyMode ? "password" : "number"} 
@@ -825,11 +826,11 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                       value={displayMonths} 
                       onChange={(e) => handleUpdateTrack(track.id, 'months', e.target.value)} 
                       placeholder=""
-                      className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
+                      className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
                     />
                   </div>
                   
-                  <div>
+                  <div className="col-span-2 sm:col-span-1 min-w-0">
                     <label className="text-xs text-stone-700 font-bold block mb-1">סוג מסלול / הצמדה:</label>
                     <select 
                       value={
@@ -840,13 +841,13 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                           : (track.trackType || 'unlinked')
                       } 
                       onChange={(e) => handleUpdateTrack(track.id, 'trackType', e.target.value)} 
-                      className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none cursor-pointer focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
+                      className="w-full min-w-0 max-w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none cursor-pointer focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
                     >
                       {TRACK_TYPES.filter(tt => !tt.hidden).map(tt => <option key={tt.id} value={tt.id}>{tt.name}</option>)}
                     </select>
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label className="text-xs text-stone-700 font-bold block mb-1">ריבית שנתית (%):</label>
                     <input 
                       type={isPrivacyMode ? "password" : "number"} 
@@ -854,23 +855,23 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                       value={track.interest ?? ''} 
                       onChange={(e) => handleUpdateTrack(track.id, 'interest', e.target.value)} 
                       placeholder=""
-                      className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
+                      className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
                     />
                   </div>
 
-                  <div>
+                  <div className="col-span-2 sm:col-span-1 min-w-0">
                     <label className="text-xs text-stone-700 font-bold block mb-1">לוח סילוקין / החזר:</label>
                     <select 
                       value={track.scheduleType} 
                       onChange={(e) => handleUpdateTrack(track.id, 'scheduleType', e.target.value)} 
-                      className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none cursor-pointer focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                      className="w-full min-w-0 max-w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none cursor-pointer focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
                     >
                       {SCHEDULE_TYPES.map(st => <option key={st.id} value={st.id}>{st.name}</option>)}
                     </select>
                   </div>
 
                   {track.scheduleType === 'grace_partial' && (
-                    <div className="col-span-2 sm:col-span-1">
+                    <div className="col-span-2 sm:col-span-1 min-w-0">
                       <label className="text-xs text-stone-700 font-bold block mb-1">חודשי גרייס (ריבית בלבד):</label>
                       <input 
                         type={isPrivacyMode ? "password" : "number"} 
@@ -878,15 +879,15 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                         value={track.graceMonths ?? ''} 
                         onChange={(e) => handleUpdateTrack(track.id, 'graceMonths', e.target.value)} 
                         placeholder=""
-                        className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
+                        className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur" 
                       />
                     </div>
                   )}
                 </div>
                 
                 {/* Track Summary Bar */}
-                <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#E8E2D8] flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
-                  <div className="flex flex-wrap items-center gap-4 font-bold text-xs">
+                <div className="bg-[#FFFFFF] p-3 rounded-xl border border-[#E8E2D8] flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-bold text-xs min-w-0">
                     <div className="text-[#2E7D32]">
                       החזר התחלתי: <span className="font-black font-mono privacy-blur">{fmtILS(metrics?.initialMonthly, isPrivacyMode)}</span>
                     </div>
@@ -907,7 +908,7 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                   <button
                     type="button"
                     onClick={() => toggleSchedule(track.id)}
-                    className="text-xs font-bold text-stone-700 hover:text-stone-900 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F2ECE1] hover:bg-[#E8E2D8] transition cursor-pointer"
+                    className="text-xs font-bold text-stone-700 hover:text-stone-900 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F2ECE1] hover:bg-[#E8E2D8] transition cursor-pointer shrink-0"
                   >
                     <span>{isScheduleOpen ? 'הסתר לוח סילוקין שנתי ▲' : 'הצג לוח סילוקין שנתי ▼'}</span>
                   </button>
@@ -915,8 +916,8 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
 
                 {/* Collapsible Yearly Amortization Schedule Table */}
                 {isScheduleOpen && (
-                  <div className="mt-3 bg-[#FFFFFF] border border-[#E8E2D8] rounded-xl overflow-hidden shadow-xs">
-                    <div className="bg-[#F2ECE1] px-4 py-2 border-b border-[#E8E2D8] flex justify-between items-center">
+                  <div className="mt-3 bg-[#FFFFFF] border border-[#E8E2D8] rounded-xl overflow-hidden shadow-xs min-w-0 max-w-full">
+                    <div className="bg-[#F2ECE1] px-3.5 sm:px-4 py-2 border-b border-[#E8E2D8] flex flex-wrap justify-between items-center gap-1.5">
                       <span className="font-bold text-xs text-stone-800">
                         לוח סילוקין שנתי – {track.name || `מסלול ${idx + 1}`} (<span className="privacy-blur">{isPrivacyMode ? '••' : (metrics?.yearlySchedule?.length || 0)}</span> שנים)
                       </span>
@@ -924,27 +925,27 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
                         חישוב מדויק לפי פרקטיקת הבנקאות בישראל
                       </span>
                     </div>
-                    <div className="overflow-x-auto max-h-80 overflow-y-auto">
-                      <table className="w-full text-right text-xs">
+                    <div className="w-full overflow-x-auto max-h-80 overflow-y-auto">
+                      <table className="w-full min-w-[520px] text-right text-xs">
                         <thead className="bg-[#FAF7F2] text-stone-600 border-b border-[#E8E2D8] sticky top-0">
                           <tr>
-                            <th className="p-2.5 font-bold">שנה</th>
-                            <th className="p-2.5 font-bold">יתרת פתיחה</th>
-                            <th className="p-2.5 font-bold">תשלומי קרן</th>
-                            <th className="p-2.5 font-bold">תשלומי ריבית והצמדה</th>
-                            <th className="p-2.5 font-bold">סה"כ תשלום שנתי</th>
-                            <th className="p-2.5 font-bold">יתרת סגירה</th>
+                            <th className="p-2.5 font-bold whitespace-nowrap">שנה</th>
+                            <th className="p-2.5 font-bold whitespace-nowrap">יתרת פתיחה</th>
+                            <th className="p-2.5 font-bold whitespace-nowrap">תשלומי קרן</th>
+                            <th className="p-2.5 font-bold whitespace-nowrap">תשלומי ריבית והצמדה</th>
+                            <th className="p-2.5 font-bold whitespace-nowrap">סה"כ תשלום שנתי</th>
+                            <th className="p-2.5 font-bold whitespace-nowrap">יתרת סגירה</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F2ECE1]">
                           {metrics?.yearlySchedule?.map((row) => (
                             <tr key={row.year} className="hover:bg-[#FAF7F2] transition font-mono">
-                              <td className="p-2.5 font-bold font-sans text-stone-800">שנה <span className="privacy-blur">{isPrivacyMode ? '•' : row.year}</span></td>
-                              <td className="p-2.5 text-stone-800 privacy-blur">{fmtILS(row.openingBalance, isPrivacyMode)}</td>
-                              <td className="p-2.5 text-[#2E7D32] font-semibold privacy-blur">{fmtILS(row.principalPaid, isPrivacyMode)}</td>
-                              <td className="p-2.5 text-[#C62828] privacy-blur">{fmtILS(row.interestPaid, isPrivacyMode)}</td>
-                              <td className="p-2.5 font-bold text-stone-900 privacy-blur">{fmtILS(row.totalPaid, isPrivacyMode)}</td>
-                              <td className="p-2.5 font-bold text-stone-800 privacy-blur">{fmtILS(row.closingBalance, isPrivacyMode)}</td>
+                              <td className="p-2.5 font-bold font-sans text-stone-800 whitespace-nowrap">שנה <span className="privacy-blur">{isPrivacyMode ? '•' : row.year}</span></td>
+                              <td className="p-2.5 text-stone-800 privacy-blur whitespace-nowrap">{fmtILS(row.openingBalance, isPrivacyMode)}</td>
+                              <td className="p-2.5 text-[#2E7D32] font-semibold privacy-blur whitespace-nowrap">{fmtILS(row.principalPaid, isPrivacyMode)}</td>
+                              <td className="p-2.5 text-[#C62828] privacy-blur whitespace-nowrap">{fmtILS(row.interestPaid, isPrivacyMode)}</td>
+                              <td className="p-2.5 font-bold text-stone-900 privacy-blur whitespace-nowrap">{fmtILS(row.totalPaid, isPrivacyMode)}</td>
+                              <td className="p-2.5 font-bold text-stone-800 privacy-blur whitespace-nowrap">{fmtILS(row.closingBalance, isPrivacyMode)}</td>
                             </tr>
                           ))}
                         </tbody>
