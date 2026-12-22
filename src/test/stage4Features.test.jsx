@@ -97,6 +97,8 @@ describe('Stage 4: AI Advisor (Anonymize, Multi-Turn Chat & 1-Click Action Tasks
     expect(screen.getByText(/איך מוצאים או יוצרים מפתח API/i)).toBeInTheDocument();
     expect(screen.getByText(/Create API key/i)).toBeInTheDocument();
     expect(screen.getByText(/gemini-4-neon/i)).toBeInTheDocument();
+    expect(screen.getByText(/אינו צריך להיות מקושר לאפליקציה/i)).toBeInTheDocument();
+    expect(screen.queryByText(/AIza/i)).not.toBeInTheDocument();
   });
 
   it('extracts clean action items from markdown audit reports', () => {

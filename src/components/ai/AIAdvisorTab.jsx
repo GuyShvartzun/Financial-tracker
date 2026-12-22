@@ -540,13 +540,13 @@ ${snapshot}`;
                       והתחבר עם חשבון ה-Google שלך <span className="text-stone-500">(המפתח מונפק ב-Google AI Studio, לא באפליקציית הצ׳אט הרגילה של Gemini)</span>.
                     </li>
                     <li>
-                      לחץ על <strong>Create API key</strong> (צור מפתח API), בחר פרויקט קיים או צור פרויקט חדש.
+                      לחץ על <strong>Create API key</strong> (צור מפתח API), ובחר כל פרויקט קיים בחשבון שלך או צור פרויקט חדש בכל שם שתבחר <span className="text-stone-500">(הפרויקט ב-AI Studio משמש רק להנפקת המפתח האישי שלך ואינו צריך להיות מקושר לאפליקציה הזו)</span>.
                     </li>
                     <li>
                       אם כבר יצרת מפתח בעבר, תמצא אותו באותו עמוד תחת <strong>API Keys</strong> (מקובץ לפי פרויקט).
                     </li>
                     <li>
-                      לחץ <strong>Copy</strong> להעתקת המפתח (מחרוזת שמתחילה ב-<code>AIza...</code>), הדבק בשדה למטה ולחץ <strong>שמור מפתח</strong>.
+                      לחץ <strong>Copy</strong> להעתקת המפתח, הדבק אותו בשדה למטה ולחץ <strong>שמור מפתח</strong>.
                     </li>
                   </ol>
                   <div className="bg-blue-50/70 border border-blue-200/80 rounded-lg px-2.5 py-2 text-[11px] text-blue-900">
@@ -564,7 +564,7 @@ ${snapshot}`;
                     dir="ltr"
                     value={apiKeyInput}
                     onChange={(e) => setApiKeyInput(e.target.value)}
-                    placeholder="AIza..."
+                    placeholder="הדבק כאן את מפתח ה-Gemini API"
                     aria-label="מפתח Gemini API"
                     className="flex-1 bg-white border border-[#DDD6CA] rounded-xl px-3 py-2 text-xs text-stone-900 outline-none focus:border-[#4A90E2]"
                   />
