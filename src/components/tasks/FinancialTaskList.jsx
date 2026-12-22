@@ -15,6 +15,7 @@ import {
   Repeat
 } from 'lucide-react';
 import { usePrivacy } from '../../context/PrivacyContext';
+import { useToast } from '../../context/ToastContext';
 
 export const TASK_PRIORITIES = [
   { id: 'high', label: 'עדיפות גבוהה', badge: 'bg-red-50 text-red-700 border-red-200', weight: 0 },
@@ -83,6 +84,7 @@ export default function FinancialTaskList({
 }) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
+  const { showToast } = useToast();
 
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'completed'
   const [priorityFilter, setPriorityFilter] = useState('all');
@@ -179,8 +181,16 @@ export default function FinancialTaskList({
   };
 
   const handleDeleteTask = (taskId) => {
-    const updated = tasks.filter(t => t.id !== taskId);
+    const previousTasks = [...tasks];
+    const deleted = previousTasks.find(t => t.id === taskId);
+    const updated = previousTasks.filter(t => t.id !== taskId);
     onUpdateTasks(updated);
+    if (deleted) {
+      showToast(`המשימה "${deleted.title}" נמחקה`, 'info', 5500, {
+        actionLabel: 'בטל',
+        onAction: () => onUpdateTasks(previousTasks)
+      });
+    }
   };
 
   const handleStartEdit = (task) => {

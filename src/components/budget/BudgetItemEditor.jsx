@@ -3,6 +3,7 @@ import { fmtCurrency, CURRENCY_LIST, normalizeCurrencyCode, SUPPORTED_CURRENCIES
 import { convertCurrency, DEFAULT_EXCHANGE_RATES } from '../../utils/calculations';
 import { BUDGET_FREQUENCIES, getMonthlyNormalizedAmount } from '../../hooks/useFinancialStats';
 import { usePrivacy } from '../../context/PrivacyContext';
+import { useToast } from '../../context/ToastContext';
 
 const BUDGET_CATEGORIES = [
   { key: 'incomes', label: 'הכנסה' },
@@ -32,6 +33,7 @@ export default function BudgetItemEditor({
 }) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
+  const { showToast } = useToast();
   const [draggedItemId, setDraggedItemId] = useState(null);
   const [dragOverItemId, setDragOverItemId] = useState(null);
   const [isDragOverCard, setIsDragOverCard] = useState(false);
@@ -67,7 +69,15 @@ export default function BudgetItemEditor({
   };
 
   const handleDelete = (id) => {
-    onChange(items.filter(i => i.id !== id));
+    const previousItems = [...items];
+    const deleted = previousItems.find(i => i.id === id);
+    onChange(previousItems.filter(i => i.id !== id));
+    if (deleted) {
+      showToast(`הסעיף "${deleted.name || 'ללא שם'}" נמחק`, 'info', 5500, {
+        actionLabel: 'בטל',
+        onAction: () => onChange(previousItems)
+      });
+    }
   };
 
   const handleReorder = (index, direction) => {
