@@ -48,14 +48,17 @@ export function calcTrackSimulation(track, annualInflation) {
       peakMonthly: 0,
       totalPaidOverall: 0,
       totalInterestAndLinkage: 0,
-      yearlySchedule: []
+      yearlySchedule: [],
+      monthlyPayments: []
     };
   }
 
   let remainingPrincipal = P;
+  let remainingBasePrincipal = P; // Tracks unlinked original principal to separate linkage from principal repayment
   let totalPaidOverall = 0;
   let initialMonthly = 0;
   let peakMonthly = 0;
+  const monthlyPayments = [];
 
   const yearlySchedule = [];
   let currentYearNumber = 1;
@@ -73,12 +76,15 @@ export function calcTrackSimulation(track, annualInflation) {
         remainingPrincipal += linkOnPrincipal;
         accruedInterest += linkOnAccrued;
       }
-      const monthlyInt = remainingPrincipal * rMonthly;
+      // Compound interest monthly on both principal and accrued unpaid interest
+      const monthlyInt = (remainingPrincipal + accruedInterest) * rMonthly;
       accruedInterest += monthlyInt;
 
-      if (m % 12 === 0 || m === n) {
-        const isFinal = m === n;
-        const finalPmt = isFinal ? remainingPrincipal + accruedInterest : 0;
+      const isFinal = m === n;
+      const finalPmt = isFinal ? remainingPrincipal + accruedInterest : 0;
+      monthlyPayments.push(finalPmt);
+
+      if (m % 12 === 0 || isFinal) {
         yearlySchedule.push({
           year: currentYearNumber,
           openingBalance: yearOpeningBalance,
@@ -98,7 +104,8 @@ export function calcTrackSimulation(track, annualInflation) {
       peakMonthly: finalPayment,
       totalPaidOverall: finalPayment,
       totalInterestAndLinkage: Math.max(0, finalPayment - P),
-      yearlySchedule
+      yearlySchedule,
+      monthlyPayments
     };
   }
 
@@ -141,11 +148,21 @@ export function calcTrackSimulation(track, annualInflation) {
       peakMonthly = monthlyPayment;
     }
 
+    monthlyPayments.push(monthlyPayment);
     totalPaidOverall += monthlyPayment;
-    remainingPrincipal = Math.max(0, remainingPrincipal - monthlyPrincipal);
 
-    yearPrincipalPaid += monthlyPrincipal;
-    yearInterestAndLinkagePaid += monthlyInterest;
+    // Separate original principal repayment from CPI/construction linkage paid
+    const principalFractionPaid = remainingPrincipal > 0
+      ? Math.min(1, monthlyPrincipal / remainingPrincipal)
+      : 0;
+    const basePrincipalPaid = remainingBasePrincipal * principalFractionPaid;
+    const linkagePaidThisMonth = Math.max(0, monthlyPrincipal - basePrincipalPaid);
+
+    remainingPrincipal = Math.max(0, remainingPrincipal - monthlyPrincipal);
+    remainingBasePrincipal = Math.max(0, remainingBasePrincipal - basePrincipalPaid);
+
+    yearPrincipalPaid += basePrincipalPaid;
+    yearInterestAndLinkagePaid += monthlyInterest + linkagePaidThisMonth;
     yearTotalPaid += monthlyPayment;
 
     if (m % 12 === 0 || m === n) {
@@ -172,7 +189,8 @@ export function calcTrackSimulation(track, annualInflation) {
     peakMonthly,
     totalPaidOverall,
     totalInterestAndLinkage,
-    yearlySchedule
+    yearlySchedule,
+    monthlyPayments
   };
 }
 
@@ -202,6 +220,71 @@ export function getTrackLinkageInfo(track, safeData = {}) {
   return { name: 'ללא הצמדה', rate: 0, isLinked: false, color: 'text-[#455A64] bg-[#ECEFF1] border-[#CFD8DC]' };
 }
 
+export function calcHouseholdMortgageSummary(tracks = [], safeData = {}) {
+  let totalMortgage = 0;
+  let totalInitialMonthly = 0;
+  let totalPaidOverall = 0;
+  let totalInterestAndLinkage = 0;
+  let weightedInterestNumerator = 0;
+  let maxMonths = 0;
+
+  const trackDetails = tracks.map(t => {
+    const amt = parseFloat(t.amount) || 0;
+    const rate = parseFloat(t.interest) || 0;
+    const linkageRate = getTrackLinkageRate(t, safeData);
+    const metrics = calcTrackSimulation(t, linkageRate);
+
+    totalMortgage += amt;
+    totalInitialMonthly += (metrics?.initialMonthly || 0);
+    totalPaidOverall += (metrics?.totalPaidOverall || 0);
+    totalInterestAndLinkage += (metrics?.totalInterestAndLinkage || 0);
+    weightedInterestNumerator += (amt * rate);
+    if ((metrics?.monthlyPayments?.length || 0) > maxMonths) {
+      maxMonths = metrics.monthlyPayments.length;
+    }
+
+    return { ...t, metrics, linkageRate };
+  });
+
+  // Compute true combined household peak monthly payment month-by-month across all tracks
+  let totalPeakMonthly = 0;
+  let peakMonth = 1;
+  const combinedMonthlyCashflow = [];
+  for (let m = 0; m < maxMonths; m++) {
+    let monthSum = 0;
+    for (let i = 0; i < trackDetails.length; i++) {
+      monthSum += trackDetails[i].metrics?.monthlyPayments?.[m] || 0;
+    }
+    combinedMonthlyCashflow.push(monthSum);
+    if (monthSum > totalPeakMonthly) {
+      totalPeakMonthly = monthSum;
+      peakMonth = m + 1;
+    }
+  }
+
+  const weightedAvgInterest = totalMortgage > 0 ? weightedInterestNumerator / totalMortgage : 0;
+  const propVal = parseFloat(safeData.propertyValue) || 0;
+  const incVal = parseFloat(safeData.monthlyIncome) || 0;
+  const ltvRatio = propVal > 0 ? (totalMortgage / propVal) * 100 : 0;
+  const ptiRatio = incVal > 0 ? (totalInitialMonthly / incVal) * 100 : 0;
+  const peakPtiRatio = incVal > 0 ? (totalPeakMonthly / incVal) * 100 : 0;
+
+  return {
+    totalMortgage,
+    totalInitialMonthly,
+    totalPeakMonthly,
+    peakMonth,
+    totalPaidOverall,
+    totalInterestAndLinkage,
+    weightedAvgInterest,
+    ltvRatio,
+    ptiRatio,
+    peakPtiRatio,
+    combinedMonthlyCashflow,
+    trackDetails
+  };
+}
+
 export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUpdate, isPrivacyMode: propPrivacy }) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
@@ -214,13 +297,13 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
     }
   };
 
-  const tracks = Array.isArray(safeData.tracks) ? safeData.tracks : [];
+  const tracks = useMemo(() => (Array.isArray(safeData.tracks) ? safeData.tracks : []), [safeData.tracks]);
 
   const handleAddTrack = () => {
     handleChange('tracks', [
       ...tracks,
       {
-        id: 't_' + Date.now(),
+        id: 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name: `מסלול ${tracks.length + 1}`,
         amount: '',
         months: '',
@@ -259,42 +342,10 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
     setOpenSchedules(prev => ({ ...prev, [trackId]: !prev[trackId] }));
   };
 
-  const aggregateResults = useMemo(() => {
-    let totalMortgage = 0;
-    let totalInitialMonthly = 0;
-    let totalPeakMonthly = 0;
-    let totalPaidOverall = 0;
-    let totalInterestAndLinkage = 0;
-    let weightedInterestNumerator = 0;
-
-    const trackDetails = tracks.map(t => {
-      const amt = parseFloat(t.amount) || 0;
-      const rate = parseFloat(t.interest) || 0;
-      const linkageRate = getTrackLinkageRate(t, safeData);
-      
-      const metrics = calcTrackSimulation(t, linkageRate);
-
-      totalMortgage += amt;
-      totalInitialMonthly += (metrics?.initialMonthly || 0);
-      totalPeakMonthly += (metrics?.peakMonthly || 0);
-      totalPaidOverall += (metrics?.totalPaidOverall || 0);
-      totalInterestAndLinkage += (metrics?.totalInterestAndLinkage || 0);
-      weightedInterestNumerator += (amt * rate);
-
-      return { ...t, metrics, linkageRate };
-    });
-
-    const weightedAvgInterest = totalMortgage > 0 ? weightedInterestNumerator / totalMortgage : 0;
-    const propVal = parseFloat(safeData.propertyValue) || 0;
-    const incVal = parseFloat(safeData.monthlyIncome) || 0;
-    const ltvRatio = propVal > 0 ? (totalMortgage / propVal) * 100 : 0;
-    const ptiRatio = incVal > 0 ? (totalInitialMonthly / incVal) * 100 : 0;
-
-    return {
-      totalMortgage, totalInitialMonthly, totalPeakMonthly, totalPaidOverall,
-      totalInterestAndLinkage, weightedAvgInterest, ltvRatio, ptiRatio, trackDetails
-    };
-  }, [tracks, safeData.propertyValue, safeData.monthlyIncome, safeData.expectedInflation, safeData.constructionInflation]);
+  const aggregateResults = useMemo(
+    () => calcHouseholdMortgageSummary(tracks, safeData),
+    [tracks, safeData.propertyValue, safeData.monthlyIncome, safeData.expectedInflation, safeData.constructionInflation]
+  );
 
   const unconfiguredLinkedTracks = useMemo(() => {
     const missing = [];

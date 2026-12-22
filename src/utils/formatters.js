@@ -19,15 +19,23 @@ export const normalizeCurrencyCode = (cur) => {
   if (cur === '1' || cur === 1) return 'USD';
   if (cur === '2' || cur === 2) return 'EUR';
   if (cur === '0' || cur === 0 || !cur) return 'ILS';
-  if (SUPPORTED_CURRENCIES[cur]) return cur;
+  const upper = String(cur).trim().toUpperCase();
+  if (SUPPORTED_CURRENCIES[upper]) return upper;
   return 'ILS';
 };
 
+const NUM_FORMATTER = new Intl.NumberFormat('he-IL', { maximumFractionDigits: 0 });
+const CURRENCY_FORMATTERS = {
+  ILS: new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 }),
+  USD: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
+  EUR: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+};
+
 export const fmtILS = (val, isPrivacy = false) =>
-  isPrivacy ? '₪ ••••••' : new Intl.NumberFormat('he-IL', { style: 'currency', currency: 'ILS', maximumFractionDigits: 0 }).format(val || 0);
+  isPrivacy ? '₪ ••••••' : CURRENCY_FORMATTERS.ILS.format(val || 0);
 
 export const fmtNum = (val, isPrivacy = false) =>
-  isPrivacy ? '••••••' : new Intl.NumberFormat('he-IL', { maximumFractionDigits: 0 }).format(val || 0);
+  isPrivacy ? '••••••' : NUM_FORMATTER.format(val || 0);
 
 export const fmtPct = (val, isPrivacy = false) =>
   isPrivacy ? '•••%' : `${(val || 0).toFixed(1)}%`;
@@ -38,8 +46,8 @@ export const fmtCurrency = (val, currency = 'ILS', isPrivacy = false) => {
     const symbol = SUPPORTED_CURRENCIES[normCur]?.symbol || '₪';
     return `${symbol} ••••••`;
   }
-  const locale = normCur === 'ILS' ? 'he-IL' : 'en-US';
-  return new Intl.NumberFormat(locale, { style: 'currency', currency: normCur, maximumFractionDigits: 0 }).format(val || 0);
+  const formatter = CURRENCY_FORMATTERS[normCur] || CURRENCY_FORMATTERS.ILS;
+  return formatter.format(val || 0);
 };
 
 export const fmtRoomCurrency = (val, roomCurrency = 'ILS', isPrivacy = false) =>

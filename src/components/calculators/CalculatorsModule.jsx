@@ -8,7 +8,7 @@ import { usePrivacy } from '../../context/PrivacyContext';
 import { getLatestExistingMonth } from '../../utils/calculations';
 
 export default function CalculatorsModule({
-  calculatorsData,
+  calculatorsData = {},
   onUpdateData,
   accounts,
   selectedMonth,
@@ -18,7 +18,9 @@ export default function CalculatorsModule({
   budgetTotals,
   isSingleMember = false,
   activeUserId = '',
-  isPrivacyMode: propPrivacy
+  isPrivacyMode: propPrivacy,
+  roomCurrency = 'ILS',
+  rates
 }) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
@@ -28,9 +30,10 @@ export default function CalculatorsModule({
 
   return (
     <div className="space-y-6 font-sans">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-[#FFFFFF] p-1.5 sm:p-2 rounded-2xl border border-[#E8E2D8] shadow-xs">
+      <div role="group" aria-label="מחשבונים פיננסיים" className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-[#FFFFFF] p-1.5 sm:p-2 rounded-2xl border border-[#E8E2D8] shadow-xs">
         <button
           type="button"
+          aria-pressed={calcMode === 'pension'}
           onClick={() => setCalcMode('pension')}
           className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm transition border cursor-pointer flex items-center justify-center gap-2 ${
             calcMode === 'pension' 
@@ -43,6 +46,7 @@ export default function CalculatorsModule({
         </button>
         <button
           type="button"
+          aria-pressed={calcMode === 'mortgage'}
           onClick={() => setCalcMode('mortgage')}
           className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm transition border cursor-pointer flex items-center justify-center gap-2 ${
             calcMode === 'mortgage' 
@@ -55,6 +59,7 @@ export default function CalculatorsModule({
         </button>
         <button
           type="button"
+          aria-pressed={calcMode === 'fire'}
           onClick={() => setCalcMode('fire')}
           className={`py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm transition border cursor-pointer flex items-center justify-center gap-2 ${
             calcMode === 'fire' 
@@ -69,7 +74,7 @@ export default function CalculatorsModule({
 
       {calcMode === 'pension' && (
         <PensionCalculator
-          calculatorsData={calculatorsData}
+          calculatorsData={calculatorsData || DEFAULT_CALCULATORS_DATA}
           onUpdateData={onUpdateData}
           accounts={accounts}
           selectedMonth={latestMonth}
@@ -78,20 +83,23 @@ export default function CalculatorsModule({
           isSingleMember={isSingleMember}
           activeUserId={activeUserId}
           isPrivacyMode={isPrivacyMode}
+          roomCurrency={roomCurrency}
+          rates={rates}
         />
       )}
 
       {calcMode === 'mortgage' && (
         <ComprehensiveMortgageAndLoanCalculator
-          data={calculatorsData.mortgage || DEFAULT_CALCULATORS_DATA.mortgage}
+          data={calculatorsData?.mortgage || DEFAULT_CALCULATORS_DATA.mortgage}
           onUpdate={onUpdateData}
           isPrivacyMode={isPrivacyMode}
+          roomCurrency={roomCurrency}
         />
       )}
 
       {calcMode === 'fire' && (
         <AdvancedFIRECalculator
-          calculatorsData={calculatorsData}
+          calculatorsData={calculatorsData || DEFAULT_CALCULATORS_DATA}
           onUpdateData={onUpdateData}
           accounts={accounts}
           selectedMonth={latestMonth}
@@ -102,6 +110,8 @@ export default function CalculatorsModule({
           isSingleMember={isSingleMember}
           activeUserId={activeUserId}
           isPrivacyMode={isPrivacyMode}
+          roomCurrency={roomCurrency}
+          rates={rates}
         />
       )}
     </div>
