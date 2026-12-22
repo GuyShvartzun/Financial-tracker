@@ -76,6 +76,7 @@ export default function DataExport({
   const [pendingImportData, setPendingImportData] = useState(null);
   const [userMapping, setUserMapping] = useState({});
   const [isProcessingImport, setIsProcessingImport] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
 
   // Category dictionaries (Hebrew <-> English)
   const catToHeb = { 
@@ -521,10 +522,9 @@ export default function DataExport({
   };
 
   /**
-   * Handles incoming file selection (Excel / CSV or legacy JSON).
+   * Handles incoming file (from file input or drag-and-drop).
    */
-  const handleFileSelect = (e) => {
-    const file = e.target.files[0];
+  const processIncomingFile = (file) => {
     if (!file) return;
 
     setStatusType('info');
@@ -616,8 +616,24 @@ export default function DataExport({
       };
       reader.readAsArrayBuffer(file);
     }
+  };
 
+  const handleFileSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      processIncomingFile(file);
+    }
     e.target.value = '';
+  };
+
+  const handleFileDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingFile(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) {
+      processIncomingFile(file);
+    }
   };
 
   /**
@@ -1227,18 +1243,35 @@ export default function DataExport({
         />
         <label 
           htmlFor="data-file-upload" 
-          className="block w-full py-6 px-4 text-center bg-[#FFFFFF] hover:bg-[#F2ECE1] dark:bg-[#1E1E1E] dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 border-2 border-dashed border-[#DDD6CA] dark:border-stone-700 font-bold text-xs rounded-xl shadow-xs transition cursor-pointer space-y-1.5"
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!isDraggingFile) setIsDraggingFile(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDraggingFile(false);
+          }}
+          onDrop={handleFileDrop}
+          className={`block w-full py-6 px-4 text-center border-2 border-dashed font-bold text-xs rounded-xl shadow-xs transition cursor-pointer space-y-1.5 ${
+            isDraggingFile
+              ? 'bg-[#E8F5E9] dark:bg-emerald-950/50 border-[#2E7D32] text-[#2E7D32] scale-[1.01]'
+              : 'bg-[#FFFFFF] hover:bg-[#F2ECE1] dark:bg-[#1E1E1E] dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 border-[#DDD6CA] dark:border-stone-700'
+          }`}
         >
-          <div className="text-3xl">📁</div>
-          <div className="text-stone-900 dark:text-stone-100 font-black text-sm">לחצו כאן לבחירת קובץ Excel (.xlsx) לייבוא</div>
-          <div className="text-[11px] text-stone-400 dark:text-stone-500 font-normal">תמיכה מלאה בכל קבצי הגיבוי והתבניות</div>
+          <div className="text-3xl">{isDraggingFile ? '📂' : '📁'}</div>
+          <div className="text-stone-900 dark:text-stone-100 font-black text-sm">
+            {isDraggingFile ? 'שחרר כאן כדי לטעון את הקובץ' : 'לחצו כאן או גררו קובץ Excel (.xlsx) לייבוא'}
+          </div>
+          <div className="text-[11px] text-stone-400 dark:text-stone-500 font-normal">תמיכה מלאה בכל קבצי הגיבוי והתבניות (Excel / CSV)</div>
         </label>
       </div>
 
       {/* User Mapping Modal (Step 2 of Import) */}
       {showMappingModal && pendingImportData && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl shadow-2xl border border-[#E8E2D8] dark:border-stone-800 max-w-lg w-full p-6 space-y-5 text-right font-sans" dir="rtl">
+          <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl shadow-2xl border border-[#E8E2D8] dark:border-stone-800 max-w-lg w-full p-6 space-y-5 text-right font-sans max-h-[90vh] overflow-y-auto" dir="rtl">
             <div className="flex items-center justify-between border-b border-[#E8E2D8] dark:border-stone-800 pb-3">
               <div className="flex items-center gap-2">
                 <span className="text-xl">🔄</span>
@@ -1248,21 +1281,61 @@ export default function DataExport({
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setShowMappingModal(false)}
                 className="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 p-1 text-lg font-bold cursor-pointer"
+                aria-label="סגור"
               >
                 ✕
               </button>
             </div>
 
-            <div className="bg-[#FAF7F2] dark:bg-[#252525] p-3.5 rounded-xl border border-[#E8E2D8] dark:border-stone-800 text-xs text-stone-600 dark:text-stone-300 space-y-1">
-              <p className="font-bold text-stone-800 dark:text-stone-200">
-                בקובץ שנטען נמצאו החשבונות הבאים.
-              </p>
-              <p>
-                בחר עבור כל בעל חשבון מהקובץ לאיזה חבר מהחדר לשייך את נכסיו:
-              </p>
-            </div>
+            {/* Import Preview Summary */}
+            {(() => {
+              const accCount = pendingImportData.rawAccounts?.length || 0;
+              const monthsCount = pendingImportData.newMonths?.length || 0;
+              const budgetCount = Array.isArray(pendingImportData.rawBudget)
+                ? pendingImportData.rawBudget.length
+                : pendingImportData.rawBudget && typeof pendingImportData.rawBudget === 'object'
+                ? Object.values(pendingImportData.rawBudget).reduce((s, arr) => s + (Array.isArray(arr) ? arr.length : 0), 0)
+                : 0;
+              const tasksCount = Array.isArray(pendingImportData.rawTasks) ? pendingImportData.rawTasks.length : 0;
+              const hasCalcs = Boolean(pendingImportData.rawCalculators);
+
+              return (
+                <div className="bg-[#FAF7F2] dark:bg-[#252525] p-3.5 rounded-xl border border-[#E8E2D8] dark:border-stone-800 text-xs text-stone-600 dark:text-stone-300 space-y-2.5">
+                  <p className="font-bold text-stone-800 dark:text-stone-200">
+                    תצוגה מקדימה של הנתונים שזוהו בקובץ:
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-white dark:bg-stone-800 border border-[#DDD6CA] dark:border-stone-700 font-bold text-[11px] text-stone-800 dark:text-stone-200">
+                      {accCount} חשבונות
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-white dark:bg-stone-800 border border-[#DDD6CA] dark:border-stone-700 font-bold text-[11px] text-stone-800 dark:text-stone-200">
+                      {monthsCount} חודשים
+                    </span>
+                    {budgetCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#E8F5E9] border border-[#C8E6C9] font-bold text-[11px] text-[#2E7D32]">
+                        {budgetCount} סעיפי תקציב
+                      </span>
+                    )}
+                    {hasCalcs && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#E3F2FD] border border-[#BBDEFB] font-bold text-[11px] text-[#1565C0]">
+                        נתוני מחשבונים
+                      </span>
+                    )}
+                    {tasksCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 font-bold text-[11px] text-amber-800">
+                        {tasksCount} משימות
+                      </span>
+                    )}
+                  </div>
+                  <p>
+                    בחר עבור כל בעל חשבון מהקובץ לאיזה חבר מהחדר לשייך את נכסיו:
+                  </p>
+                </div>
+              );
+            })()}
 
             <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
               {pendingImportData.distinctOwners.map((rawOwner) => {

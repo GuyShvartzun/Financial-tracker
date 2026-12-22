@@ -9,6 +9,8 @@ import { usePrivacy } from '../../context/PrivacyContext';
 export default function BudgetTab({
   budget,
   budgetTotals,
+  roomStats = null,
+  monthsList = [],
   users = [],
   isSingleMember = false,
   onUpdateBudget,
@@ -32,6 +34,11 @@ export default function BudgetTab({
   const totalSavings = budgetTotals?.totalSavings || 0;
   const monthlyBalance = totalIncome - totalFixed - totalVar - totalSavings;
   const isBalanced = Math.abs(monthlyBalance) < 1;
+
+  const hasMultiMonthActuals = Boolean(roomStats) && (monthsList?.length || 0) >= 2;
+  const actualAvgLiquid = roomStats?.avgMonthlyLiquidGrowth || 0;
+  const actualAvgTotal = roomStats?.avgMonthlyTotalGrowth || 0;
+  const savingsDelta = actualAvgLiquid - totalSavings;
 
   const handleMoveCategory = (sourceKey, itemId, targetKey) => {
     if (sourceKey === targetKey) return;
@@ -134,6 +141,44 @@ export default function BudgetTab({
               ? fmtCurrency(Math.abs(monthlyBalance), roomCurrency, true)
               : `${monthlyBalance > 0 ? '+' : ''}${fmtCurrency(monthlyBalance, roomCurrency, false)}`}
           </span>
+        </div>
+      )}
+
+      {/* Planned vs Actual Monthly Savings Comparison (when 2+ months exist) */}
+      {hasMultiMonthActuals && (
+        <div className="bg-[#FFFFFF] border border-[#E8E2D8] rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E2D8] pb-2">
+            <h3 className="text-sm font-bold text-stone-900">חיסכון מתוכנן בתקציב מול צמיחה בפועל (ממוצע חודשי)</h3>
+            {!isPrivacyMode && (
+              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                savingsDelta >= 0
+                  ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}>
+                {savingsDelta >= 0 ? 'עומדים ביעד החיסכון הנזיל' : 'פער מול יעד החיסכון הנזיל'}
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="bg-[#FAF7F2] border border-[#E8E2D8] rounded-xl p-3">
+              <div className="text-[11px] text-stone-500 font-semibold">חיסכון מתוכנן בתקציב</div>
+              <div className="text-base font-black text-[#1976D2] mt-1 privacy-blur">
+                {fmtCurrency(totalSavings, roomCurrency, isPrivacyMode)} / חודש
+              </div>
+            </div>
+            <div className="bg-[#FAF7F2] border border-[#E8E2D8] rounded-xl p-3">
+              <div className="text-[11px] text-stone-500 font-semibold">צמיחה חודשית נזילה בפועל</div>
+              <div className={`text-base font-black mt-1 privacy-blur ${actualAvgLiquid >= 0 ? 'text-[#2E7D32]' : 'text-[#C62828]'}`}>
+                {!isPrivacyMode && actualAvgLiquid > 0 ? '+' : ''}{fmtCurrency(actualAvgLiquid, roomCurrency, isPrivacyMode)} / חודש
+              </div>
+            </div>
+            <div className="bg-[#FAF7F2] border border-[#E8E2D8] rounded-xl p-3">
+              <div className="text-[11px] text-stone-500 font-semibold">צמיחת הון כולל בפועל (כולל פנסיה ותשואות)</div>
+              <div className={`text-base font-black mt-1 privacy-blur ${actualAvgTotal >= 0 ? 'text-[#2E7D32]' : 'text-[#C62828]'}`}>
+                {!isPrivacyMode && actualAvgTotal > 0 ? '+' : ''}{fmtCurrency(actualAvgTotal, roomCurrency, isPrivacyMode)} / חודש
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

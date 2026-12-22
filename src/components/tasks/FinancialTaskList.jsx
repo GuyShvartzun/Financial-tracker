@@ -11,14 +11,22 @@ import {
   X, 
   Search,
   ListTodo,
-  AlertCircle
+  AlertCircle,
+  Repeat
 } from 'lucide-react';
 import { usePrivacy } from '../../context/PrivacyContext';
 
 export const TASK_PRIORITIES = [
-  { id: 'high', label: 'עדיפות גבוהה', badge: 'bg-red-50 text-red-700 border-red-200' },
-  { id: 'medium', label: 'עדיפות בינונית', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
-  { id: 'low', label: 'עדיפות נמוכה', badge: 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]' },
+  { id: 'high', label: 'עדיפות גבוהה', badge: 'bg-red-50 text-red-700 border-red-200', weight: 0 },
+  { id: 'medium', label: 'עדיפות בינונית', badge: 'bg-amber-50 text-amber-700 border-amber-200', weight: 1 },
+  { id: 'low', label: 'עדיפות נמוכה', badge: 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]', weight: 2 },
+];
+
+export const TASK_RECURRENCES = [
+  { id: 'none', label: 'חד-פעמית' },
+  { id: 'monthly', label: 'חודשית', months: 1 },
+  { id: 'quarterly', label: 'רבעונית', months: 3 },
+  { id: 'annual', label: 'שנתית', months: 12 },
 ];
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,6 +57,23 @@ function formatTargetDateLabel(dateStr) {
   return dateStr;
 }
 
+/**
+ * Computes the next DD/MM/YYYY target date for a recurring task.
+ */
+export function computeNextRecurringDate(dateStr, recurrence) {
+  const rec = TASK_RECURRENCES.find(r => r.id === recurrence);
+  if (!rec || !rec.months) return '';
+  const iso = toIsoDate(dateStr);
+  const baseDate = iso ? new Date(`${iso}T12:00:00Z`) : new Date();
+  if (Number.isNaN(baseDate.getTime())) return '';
+  const next = new Date(baseDate.getTime());
+  next.setUTCMonth(next.getUTCMonth() + rec.months);
+  const dd = String(next.getUTCDate()).padStart(2, '0');
+  const mm = String(next.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = next.getUTCFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
 export default function FinancialTaskList({
   tasks = [],
   onUpdateTasks,
@@ -61,6 +86,8 @@ export default function FinancialTaskList({
 
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'completed'
   const [priorityFilter, setPriorityFilter] = useState('all');
+  const [assigneeFilter, setAssigneeFilter] = useState('all');
+  const [sortMode, setSortMode] = useState('smart'); // 'smart' | 'order'
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState(null);
@@ -71,7 +98,8 @@ export default function FinancialTaskList({
     description: '',
     priority: 'medium',
     assignedTo: '',
-    targetDate: ''
+    targetDate: '',
+    recurrence: 'none'
   });
 
   // Calculate stats
@@ -81,12 +109,19 @@ export default function FinancialTaskList({
   const highPriorityPending = tasks.filter(t => !t.completed && t.priority === 'high').length;
   const completionPercentage = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
-  // Filter tasks
+  // Filter & sort tasks
   const filteredTasks = useMemo(() => {
-    return tasks.filter(task => {
+    const list = tasks.filter(task => {
       if (statusFilter === 'pending' && task.completed) return false;
       if (statusFilter === 'completed' && !task.completed) return false;
       if (priorityFilter !== 'all' && (task.priority || 'medium') !== priorityFilter) return false;
+      if (assigneeFilter !== 'all') {
+        if (assigneeFilter === 'unassigned') {
+          if (task.assignedTo) return false;
+        } else if (task.assignedTo !== assigneeFilter) {
+          return false;
+        }
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchTitle = (task.title || '').toLowerCase().includes(q);
@@ -95,13 +130,43 @@ export default function FinancialTaskList({
       }
       return true;
     });
-  }, [tasks, statusFilter, priorityFilter, searchQuery]);
+
+    if (sortMode !== 'smart') return list;
+
+    const prioWeight = (p) => {
+      const found = TASK_PRIORITIES.find(item => item.id === p);
+      return found ? found.weight : 1;
+    };
+
+    return [...list].sort((a, b) => {
+      if (Boolean(a.completed) !== Boolean(b.completed)) {
+        return a.completed ? 1 : -1;
+      }
+      const pwDiff = prioWeight(a.priority) - prioWeight(b.priority);
+      if (pwDiff !== 0) return pwDiff;
+      const isoA = toIsoDate(a.targetDate || a.targetMonth) || '9999-12-31';
+      const isoB = toIsoDate(b.targetDate || b.targetMonth) || '9999-12-31';
+      return isoA.localeCompare(isoB);
+    });
+  }, [tasks, statusFilter, priorityFilter, assigneeFilter, searchQuery, sortMode]);
 
   // Handlers
   const handleToggleComplete = (taskId) => {
+    let spawnedNextTask = null;
     const updated = tasks.map(t => {
       if (t.id === taskId) {
         const nextCompleted = !t.completed;
+        if (nextCompleted && t.recurrence && t.recurrence !== 'none') {
+          const nextDate = computeNextRecurringDate(t.targetDate || t.targetMonth, t.recurrence);
+          spawnedNextTask = {
+            ...t,
+            id: `task_rec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            completed: false,
+            completedAt: null,
+            targetDate: nextDate,
+            createdAt: new Date().toISOString()
+          };
+        }
         return {
           ...t,
           completed: nextCompleted,
@@ -110,7 +175,7 @@ export default function FinancialTaskList({
       }
       return t;
     });
-    onUpdateTasks(updated);
+    onUpdateTasks(spawnedNextTask ? [spawnedNextTask, ...updated] : updated);
   };
 
   const handleDeleteTask = (taskId) => {
@@ -125,7 +190,8 @@ export default function FinancialTaskList({
       description: task.description || '',
       priority: task.priority || 'medium',
       assignedTo: task.assignedTo || '',
-      targetDate: task.targetDate || task.targetMonth || ''
+      targetDate: task.targetDate || task.targetMonth || '',
+      recurrence: task.recurrence || 'none'
     });
     setShowAddForm(true);
   };
@@ -136,7 +202,8 @@ export default function FinancialTaskList({
       description: '',
       priority: 'medium',
       assignedTo: '',
-      targetDate: ''
+      targetDate: '',
+      recurrence: 'none'
     });
     setEditingTaskId(null);
     setShowAddForm(false);
@@ -151,7 +218,8 @@ export default function FinancialTaskList({
         description: '',
         priority: 'medium',
         assignedTo: '',
-        targetDate: ''
+        targetDate: '',
+        recurrence: 'none'
       });
       setEditingTaskId(null);
       setShowAddForm(true);
@@ -171,7 +239,8 @@ export default function FinancialTaskList({
             description: formData.description.trim(),
             priority: formData.priority,
             assignedTo: formData.assignedTo,
-            targetDate: formData.targetDate.trim()
+            targetDate: formData.targetDate.trim(),
+            recurrence: formData.recurrence || 'none'
           };
         }
         return t;
@@ -185,6 +254,7 @@ export default function FinancialTaskList({
         priority: formData.priority,
         assignedTo: formData.assignedTo,
         targetDate: formData.targetDate.trim(),
+        recurrence: formData.recurrence || 'none',
         completed: false,
         createdAt: new Date().toISOString()
       };
@@ -194,7 +264,11 @@ export default function FinancialTaskList({
     handleResetForm();
   };
 
-  const hasActiveFilters = statusFilter !== 'all' || priorityFilter !== 'all' || Boolean(searchQuery);
+  const hasActiveFilters =
+    statusFilter !== 'all' ||
+    priorityFilter !== 'all' ||
+    assigneeFilter !== 'all' ||
+    Boolean(searchQuery);
 
   return (
     <div className="space-y-6">
@@ -334,7 +408,7 @@ export default function FinancialTaskList({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   עדיפות
@@ -364,6 +438,22 @@ export default function FinancialTaskList({
                     <option key={u.uid || u.id} value={u.uid || u.id}>
                       {u.displayName || u.name || 'משתמש'}
                     </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  מחזוריות
+                </label>
+                <select
+                  aria-label="מחזוריות משימה"
+                  value={formData.recurrence}
+                  onChange={(e) => setFormData({ ...formData, recurrence: e.target.value })}
+                  className="w-full bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 text-xs rounded-xl px-3 py-2 outline-none focus:border-[#2E7D32]"
+                >
+                  {TASK_RECURRENCES.map(r => (
+                    <option key={r.id} value={r.id}>{r.label}</option>
                   ))}
                 </select>
               </div>
@@ -476,7 +566,7 @@ export default function FinancialTaskList({
           </div>
         </div>
 
-        {/* Priority Filter */}
+        {/* Priority, Assignee & Sort Filters */}
         <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#E8E2D8]">
           <span className="text-[11px] font-semibold text-stone-500">סינון עדיפות:</span>
 
@@ -492,12 +582,42 @@ export default function FinancialTaskList({
             ))}
           </select>
 
+          {users.length > 1 && (
+            <select
+              value={assigneeFilter}
+              onChange={(e) => setAssigneeFilter(e.target.value)}
+              data-privacy-exempt="true"
+              aria-label="סינון לפי אחראי"
+              className="bg-[#FAF7F2] border border-[#DDD6CA] text-stone-700 text-xs rounded-lg px-2 py-1 outline-none focus:border-[#2E7D32]"
+            >
+              <option value="all">כל האחראים</option>
+              <option value="unassigned">כללי (ללא שיוך)</option>
+              {users.map(u => (
+                <option key={u.uid || u.id} value={u.uid || u.id}>
+                  {u.displayName || u.name || 'משתמש'}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <select
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value)}
+            data-privacy-exempt="true"
+            aria-label="מיון משימות"
+            className="bg-[#FAF7F2] border border-[#DDD6CA] text-stone-700 text-xs rounded-lg px-2 py-1 outline-none focus:border-[#2E7D32]"
+          >
+            <option value="smart">מיון חכם (פתוחות ועדיפות)</option>
+            <option value="order">סדר הוספה</option>
+          </select>
+
           {hasActiveFilters && (
             <button
               type="button"
               onClick={() => {
                 setStatusFilter('all');
                 setPriorityFilter('all');
+                setAssigneeFilter('all');
                 setSearchQuery('');
               }}
               className="text-[11px] text-stone-500 hover:text-stone-800 underline pr-1 cursor-pointer"
@@ -540,6 +660,9 @@ export default function FinancialTaskList({
         ) : (
           filteredTasks.map(task => {
             const prioObj = TASK_PRIORITIES.find(p => p.id === task.priority) || TASK_PRIORITIES[1];
+            const recObj = task.recurrence && task.recurrence !== 'none'
+              ? TASK_RECURRENCES.find(r => r.id === task.recurrence)
+              : null;
             const assignedUser = users.find(u => (u.uid || u.id) === task.assignedTo);
             const rawTargetDate = task.targetDate || task.targetMonth || '';
             const targetDateDisplay = formatTargetDateLabel(rawTargetDate);
@@ -583,6 +706,13 @@ export default function FinancialTaskList({
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${prioObj.badge}`}>
                         {prioObj.label}
                       </span>
+
+                      {recObj && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-blue-50 text-blue-700 border-blue-200 inline-flex items-center gap-1">
+                          <Repeat className="w-3 h-3" />
+                          <span>{recObj.label}</span>
+                        </span>
+                      )}
 
                       {overdue && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-red-50 text-red-700 border-red-200 inline-flex items-center gap-1">

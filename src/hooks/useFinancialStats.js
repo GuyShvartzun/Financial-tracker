@@ -32,6 +32,26 @@ function computeGrowthStats(currentTotals, baseTotals, baseMonth, selectedMonth)
   };
 }
 
+export const BUDGET_FREQUENCIES = [
+  { id: 'monthly', label: 'חודשי', divisor: 1 },
+  { id: 'bimonthly', label: 'דו-חודשי', divisor: 2 },
+  { id: 'quarterly', label: 'רבעוני', divisor: 3 },
+  { id: 'annual', label: 'שנתי', divisor: 12 }
+];
+
+const FREQUENCY_DIVISORS = {
+  monthly: 1,
+  bimonthly: 2,
+  quarterly: 3,
+  annual: 12
+};
+
+export function getMonthlyNormalizedAmount(item) {
+  const raw = Math.max(0, parseFloat(item?.amount) || 0);
+  const divisor = FREQUENCY_DIVISORS[item?.frequency] || 1;
+  return raw / divisor;
+}
+
 export function useFinancialStats({
   accounts = [],
   monthsList = [],
@@ -48,7 +68,7 @@ export function useFinancialStats({
   const budgetTotals = useMemo(() => {
     const sumCat = (arr) =>
       (arr || []).reduce(
-        (sum, item) => sum + convertCurrency(parseFloat(item.amount) || 0, item.currency || 'ILS', roomCurrency, rates),
+        (sum, item) => sum + convertCurrency(getMonthlyNormalizedAmount(item), item.currency || 'ILS', roomCurrency, rates),
         0
       );
 

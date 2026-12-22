@@ -116,6 +116,8 @@ export default function DashboardModule({
           <BudgetTab
             budget={budget}
             budgetTotals={budgetTotals}
+            roomStats={roomStats}
+            monthsList={monthsList}
             users={users}
             isSingleMember={isSingleMember}
             onUpdateBudget={onUpdateBudget}
