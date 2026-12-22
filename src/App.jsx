@@ -115,6 +115,8 @@ function AppInner({
     setCalculatorsData,
     tasks,
     setTasks,
+    goals,
+    handleUpdateGoals,
     isCloudSynced,
     syncAccountToCloud,
     deleteAccountFromCloud,
@@ -390,6 +392,7 @@ function AppInner({
     setSelectedMonth,
     calculatorsData,
     tasks,
+    goals,
     roomStats,
     personalStats,
     budgetTotals,
@@ -400,7 +403,7 @@ function AppInner({
     roomCurrency,
     exchangeRates
   }), [
-    accounts, budget, monthsList, selectedMonth, calculatorsData, tasks,
+    accounts, budget, monthsList, selectedMonth, calculatorsData, tasks, goals,
     roomStats, personalStats, budgetTotals, roomMembers, isSingleMember,
     isCloudSynced, authUser, roomCurrency, exchangeRates
   ]);
@@ -481,9 +484,11 @@ function AppInner({
         />
 
         {/* Main Content Area offset by right sidebar on desktop */}
-        <div className="md:mr-64 transition-all duration-300">
+        <div className="md:mr-64 transition-all duration-300 print-main-wrapper">
           <main className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 pt-4 sm:pt-6 pb-24 md:pb-12">
-            <PwaStatusBar />
+            <div className="no-print">
+              <PwaStatusBar />
+            </div>
             <ErrorBoundary title="אירעה שגיאה בטעינת המסך">
               {activeTab === 'dashboard' && (
                 <MonthSelector
@@ -514,6 +519,8 @@ function AppInner({
                   activeUserId={authUser?.uid}
                   budget={budget}
                   onUpdateBudget={handleUpdateBudget}
+                  goals={goals}
+                  onUpdateGoals={handleUpdateGoals}
                   roomCurrency={roomCurrency}
                   rates={exchangeRates}
                 />
@@ -606,6 +613,11 @@ function AppInner({
                     tasks={tasks}
                     setTasks={setTasks}
                     syncTasksToCloud={syncTasksToCloud}
+                    goals={goals}
+                    roomStats={roomStats}
+                    budgetTotals={budgetTotals}
+                    roomCurrency={roomCurrency}
+                    rates={exchangeRates}
                     roomName={currentRoom?.name}
                     currentRoom={currentRoom}
                     selectedMonth={selectedMonth}

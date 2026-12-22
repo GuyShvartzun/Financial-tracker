@@ -2,11 +2,20 @@ import React from 'react';
 import MetricCards from './MetricCards';
 import GrowthSummaryCards from './GrowthSummaryCards';
 import EmergencyFundCard from './EmergencyFundCard';
+import GoalsCard from './GoalsCard';
 import DemographicBox from './DemographicBox';
 import WaterfallChartModule from '../charts/WaterfallChartModule';
 import { usePrivacy } from '../../context/PrivacyContext';
 
-export default function SharedDashboard({ roomStats, budgetTotals, isPrivacyMode: propPrivacy, roomCurrency = 'ILS', rates }) {
+export default function SharedDashboard({
+  roomStats,
+  budgetTotals,
+  goals = [],
+  onUpdateGoals,
+  isPrivacyMode: propPrivacy,
+  roomCurrency = 'ILS',
+  rates
+}) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
 
@@ -27,6 +36,23 @@ export default function SharedDashboard({ roomStats, budgetTotals, isPrivacyMode
         totalGrowthAmount={roomStats.totalGrowthAmount}
         avgMonthlyLiquidGrowth={roomStats.avgMonthlyLiquidGrowth}
         liquidGrowthAmount={roomStats.liquidGrowthAmount}
+        isPrivacyMode={isPrivacyMode}
+        currency={roomCurrency}
+      />
+
+      <GoalsCard
+        goals={goals}
+        onUpdateGoals={onUpdateGoals}
+        metrics={{
+          netWorth: roomStats.netWorth,
+          liquid: roomStats.liquid,
+          short: roomStats.shortTermAssets,
+          nonLiquid: roomStats.nonLiquid
+        }}
+        growthRates={{
+          avgMonthlyTotalGrowth: roomStats.avgMonthlyTotalGrowth,
+          avgMonthlyLiquidGrowth: roomStats.avgMonthlyLiquidGrowth
+        }}
         isPrivacyMode={isPrivacyMode}
         currency={roomCurrency}
       />

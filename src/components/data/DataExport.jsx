@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
-import { sortMonths } from '../../utils/calculations';
+import { Printer } from 'lucide-react';
+import { sortMonths, DEFAULT_EXCHANGE_RATES } from '../../utils/calculations';
 import { normalizeCurrencyCode } from '../../utils/formatters';
 import { DEFAULT_CALCULATORS_DATA } from '../../constants/initialData';
+import MonthlyPrintReport from './MonthlyPrintReport';
 
 const parseNumericCell = (val, fallback = 0) => {
   if (val === undefined || val === null || val === '') return fallback;
@@ -61,6 +63,11 @@ export default function DataExport({
   tasks = [],
   setTasks,
   syncTasksToCloud,
+  goals = [],
+  roomStats = {},
+  budgetTotals = {},
+  roomCurrency = 'ILS',
+  rates = DEFAULT_EXCHANGE_RATES,
   roomName = '',
   currentRoom = null,
   selectedMonth = '',
@@ -1162,241 +1169,301 @@ export default function DataExport({
     }
   };
 
+  const activeReportMonth =
+    selectedMonth || (monthsList && monthsList.length > 0 ? monthsList[monthsList.length - 1] : '');
+
+  const handlePrintReport = () => {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  };
+
   return (
-    <div className="bg-[#FFFFFF] dark:bg-[#1E1E1E] border border-[#E8E2D8] dark:border-stone-800 p-6 rounded-2xl space-y-6 shadow-xs max-w-2xl mx-auto font-sans text-right transition-colors" dir="rtl">
-      <div>
-        <h2 className="text-xl font-black text-stone-900 dark:text-stone-100">ייצוא, גיבוי וייבוא נתונים</h2>
-        <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
-          הנתונים שלכם מוצפנים ומסונכרנים בענן בזמן אמת. תוכלו להוריד קובץ גיבוי מלא של המערכת ב-Excel, להוריד תבנית ריקה למילוי עצמי, או לייבא קובץ נתונים לשחזור מלא.
-        </p>
-      </div>
-
-      {statusMsg && (
-        <div className={`p-3.5 rounded-xl text-xs font-bold text-center border transition-all ${
-          statusType === 'success' 
-            ? 'bg-[#E8F5E9] dark:bg-emerald-950/40 text-[#2E7D32] dark:text-emerald-300 border-[#C8E6C9] dark:border-emerald-800' 
-            : statusType === 'error'
-              ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-              : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
-        }`}>
-          {statusMsg}
-        </div>
-      )}
-
-      {/* Export Section */}
-      <div className="bg-[#FAF7F2] dark:bg-[#252525] p-6 rounded-2xl border border-[#E8E2D8] dark:border-stone-800 space-y-4 transition-colors">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#E8F5E9] dark:bg-emerald-950/60 text-[#2E7D32] dark:text-emerald-300 border border-[#C8E6C9] dark:border-emerald-800 rounded-xl flex items-center justify-center text-xl font-black shrink-0">
-            📊
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">ייצוא נתונים מלא</h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              הורדת קבצי Excel ברורים ומובנים: גיבוי מלא או תבנית נקייה ללא נתונים
-            </p>
-          </div>
+    <>
+      <div className="no-print bg-[#FFFFFF] dark:bg-[#1E1E1E] border border-[#E8E2D8] dark:border-stone-800 p-6 rounded-2xl space-y-6 shadow-xs max-w-2xl mx-auto font-sans text-right transition-colors" dir="rtl">
+        <div>
+          <h2 className="text-xl font-black text-stone-900 dark:text-stone-100">ייצוא, גיבוי וייבוא נתונים</h2>
+          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
+            הנתונים שלכם מוצפנים ומסונכרנים בענן בזמן אמת. תוכלו להוריד קובץ גיבוי מלא של המערכת ב-Excel, להפיק דוח חודשי מעוצב ל-PDF, או לייבא קובץ נתונים לשחזור מלא.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-          {/* 1. Full Excel Export */}
-          <button
-            onClick={() => handleExportXLSX(false)}
-            className="p-4 bg-[#E8F5E9] hover:bg-[#C8E6C9] dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-[#2E7D32] dark:text-emerald-300 border border-[#A5D6A7] dark:border-emerald-700 font-bold text-xs rounded-xl shadow-xs transition cursor-pointer flex flex-col items-center justify-center gap-2 text-center"
-          >
-            <span className="text-2xl">📗</span>
-            <span className="text-sm font-black">הורד קובץ Excel (.xlsx)</span>
-            <span className="text-[11px] font-normal opacity-85">גיבוי נתונים מלא של כל המערכת</span>
-          </button>
-
-          {/* 2. Blank Template (Headers Only - Single Current Month) */}
-          <button
-            onClick={() => handleExportXLSX(true)}
-            className="p-4 bg-[#FFF8E1] hover:bg-[#FFECB3] dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-[#F57F17] dark:text-amber-300 border border-[#FFE082] dark:border-amber-700/60 font-bold text-xs rounded-xl shadow-xs transition cursor-pointer flex flex-col items-center justify-center gap-2 text-center"
-          >
-            <span className="text-2xl">📋</span>
-            <span className="text-sm font-black">הורד תבנית ריקה (Excel)</span>
-            <span className="text-[11px] font-normal opacity-85">כותרות בלבד לחודש הנוכחי ללא נתונים אישיים</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Import Section */}
-      <div className="bg-[#FAF7F2] dark:bg-[#252525] p-6 rounded-2xl border border-[#E8E2D8] dark:border-stone-800 space-y-4 transition-colors">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#E3F2FD] dark:bg-sky-950/60 text-[#1976D2] dark:text-sky-300 border border-[#BBDEFB] dark:border-sky-800 rounded-xl flex items-center justify-center text-xl font-black shrink-0">
-            📥
+        {statusMsg && (
+          <div className={`p-3.5 rounded-xl text-xs font-bold text-center border transition-all ${
+            statusType === 'success' 
+              ? 'bg-[#E8F5E9] dark:bg-emerald-950/40 text-[#2E7D32] dark:text-emerald-300 border-[#C8E6C9] dark:border-emerald-800' 
+              : statusType === 'error'
+                ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                : 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+          }`}>
+            {statusMsg}
           </div>
-          <div>
-            <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">ייבוא נתונים מקובץ Excel</h3>
-            <p className="text-xs text-stone-500 dark:text-stone-400">
-              העלו קובץ גיבוי או תבנית שמילאתם. המערכת תשחזר את כל החשבונות, היתרות, התקציב, המחשבונים והמשימות.
-            </p>
-          </div>
-        </div>
+        )}
 
-        <input 
-          type="file" 
-          accept=".xlsx, .xls, .csv, .json" 
-          onChange={handleFileSelect} 
-          className="hidden" 
-          id="data-file-upload" 
-        />
-        <label 
-          htmlFor="data-file-upload" 
-          onDragOver={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (!isDraggingFile) setIsDraggingFile(true);
-          }}
-          onDragLeave={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            setIsDraggingFile(false);
-          }}
-          onDrop={handleFileDrop}
-          className={`block w-full py-6 px-4 text-center border-2 border-dashed font-bold text-xs rounded-xl shadow-xs transition cursor-pointer space-y-1.5 ${
-            isDraggingFile
-              ? 'bg-[#E8F5E9] dark:bg-emerald-950/50 border-[#2E7D32] text-[#2E7D32] scale-[1.01]'
-              : 'bg-[#FFFFFF] hover:bg-[#F2ECE1] dark:bg-[#1E1E1E] dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 border-[#DDD6CA] dark:border-stone-700'
-          }`}
-        >
-          <div className="text-3xl">{isDraggingFile ? '📂' : '📁'}</div>
-          <div className="text-stone-900 dark:text-stone-100 font-black text-sm">
-            {isDraggingFile ? 'שחרר כאן כדי לטעון את הקובץ' : 'לחצו כאן או גררו קובץ Excel (.xlsx) לייבוא'}
-          </div>
-          <div className="text-[11px] text-stone-400 dark:text-stone-500 font-normal">תמיכה מלאה בכל קבצי הגיבוי והתבניות (Excel / CSV)</div>
-        </label>
-      </div>
-
-      {/* User Mapping Modal (Step 2 of Import) */}
-      {showMappingModal && pendingImportData && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
-          <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl shadow-2xl border border-[#E8E2D8] dark:border-stone-800 max-w-lg w-full p-6 space-y-5 text-right font-sans max-h-[90vh] overflow-y-auto" dir="rtl">
-            <div className="flex items-center justify-between border-b border-[#E8E2D8] dark:border-stone-800 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-xl">🔄</span>
-                <div>
-                  <h3 className="text-lg font-black text-stone-900 dark:text-stone-100">שלב מיפוי משתמשים לייבוא</h3>
-                  <span className="text-xs text-stone-500 dark:text-stone-400">התאמת בעלי חשבונות מהקובץ לחברי החדר הנוכחי</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowMappingModal(false)}
-                className="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 p-1 text-lg font-bold cursor-pointer"
-                aria-label="סגור"
-              >
-                ✕
-              </button>
+        {/* Executive Monthly PDF / Print Report Section */}
+        <div className="bg-[#FAF7F2] dark:bg-[#252525] p-5 sm:p-6 rounded-2xl border border-[#E8E2D8] dark:border-stone-800 space-y-3.5 transition-colors">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-[#E8F5E9] dark:bg-emerald-950/60 text-[#2E7D32] dark:text-emerald-300 border border-[#C8E6C9] dark:border-emerald-800 rounded-xl flex items-center justify-center shrink-0">
+              <Printer className="w-5 h-5" />
             </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">
+                דוח מנהלים חודשי להדפסה / PDF
+              </h3>
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                דוח נקי בעברית הכולל הון נקי, תקציב, יעדים פיננסיים ופירוט חשבונות לחודש {activeReportMonth || 'הנוכחי'}
+              </p>
+            </div>
+          </div>
 
-            {/* Import Preview Summary */}
-            {(() => {
-              const accCount = pendingImportData.rawAccounts?.length || 0;
-              const monthsCount = pendingImportData.newMonths?.length || 0;
-              const budgetCount = Array.isArray(pendingImportData.rawBudget)
-                ? pendingImportData.rawBudget.length
-                : pendingImportData.rawBudget && typeof pendingImportData.rawBudget === 'object'
-                ? Object.values(pendingImportData.rawBudget).reduce((s, arr) => s + (Array.isArray(arr) ? arr.length : 0), 0)
-                : 0;
-              const tasksCount = Array.isArray(pendingImportData.rawTasks) ? pendingImportData.rawTasks.length : 0;
-              const hasCalcs = Boolean(pendingImportData.rawCalculators);
+          {isPrivacyMode && (
+            <div className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              שימו לב: מצב פרטיות פעיל כרגע, ולכן הסכומים בדוח יופיעו מוסתרים. להפקת דוח מלא כבו את מצב הפרטיות.
+            </div>
+          )}
 
-              return (
-                <div className="bg-[#FAF7F2] dark:bg-[#252525] p-3.5 rounded-xl border border-[#E8E2D8] dark:border-stone-800 text-xs text-stone-600 dark:text-stone-300 space-y-2.5">
-                  <p className="font-bold text-stone-800 dark:text-stone-200">
-                    תצוגה מקדימה של הנתונים שזוהו בקובץ:
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="px-2 py-0.5 rounded-full bg-white dark:bg-stone-800 border border-[#DDD6CA] dark:border-stone-700 font-bold text-[11px] text-stone-800 dark:text-stone-200">
-                      {accCount} חשבונות
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-white dark:bg-stone-800 border border-[#DDD6CA] dark:border-stone-700 font-bold text-[11px] text-stone-800 dark:text-stone-200">
-                      {monthsCount} חודשים
-                    </span>
-                    {budgetCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#E8F5E9] border border-[#C8E6C9] font-bold text-[11px] text-[#2E7D32]">
-                        {budgetCount} סעיפי תקציב
-                      </span>
-                    )}
-                    {hasCalcs && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#E3F2FD] border border-[#BBDEFB] font-bold text-[11px] text-[#1565C0]">
-                        נתוני מחשבונים
-                      </span>
-                    )}
-                    {tasksCount > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 font-bold text-[11px] text-amber-800">
-                        {tasksCount} משימות
-                      </span>
-                    )}
+          <button
+            type="button"
+            onClick={handlePrintReport}
+            className="w-full py-3.5 px-4 bg-[#2E7D32] hover:bg-[#1B5E20] text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer flex items-center justify-center gap-2"
+          >
+            <Printer className="w-4 h-4 shrink-0" />
+            <span>הדפס / שמור דוח חודשי כ-PDF</span>
+          </button>
+          <p className="text-[11px] text-stone-500 dark:text-stone-400 text-center">
+            ייפתח חלון ההדפסה של המכשיר — ניתן לבחור &quot;שמור כ-PDF&quot; לשמירה או שיתוף
+          </p>
+        </div>
+
+        {/* Export Section */}
+        <div className="bg-[#FAF7F2] dark:bg-[#252525] p-6 rounded-2xl border border-[#E8E2D8] dark:border-stone-800 space-y-4 transition-colors">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-[#E8F5E9] dark:bg-emerald-950/60 text-[#2E7D32] dark:text-emerald-300 border border-[#C8E6C9] dark:border-emerald-800 rounded-xl flex items-center justify-center text-xl font-black shrink-0">
+              📊
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">ייצוא נתונים מלא</h3>
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                הורדת קבצי Excel ברורים ומובנים: גיבוי מלא או תבנית נקייה ללא נתונים
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            {/* 1. Full Excel Export */}
+            <button
+              onClick={() => handleExportXLSX(false)}
+              className="p-4 bg-[#E8F5E9] hover:bg-[#C8E6C9] dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-[#2E7D32] dark:text-emerald-300 border border-[#A5D6A7] dark:border-emerald-700 font-bold text-xs rounded-xl shadow-xs transition cursor-pointer flex flex-col items-center justify-center gap-2 text-center"
+            >
+              <span className="text-2xl">📗</span>
+              <span className="text-sm font-black">הורד קובץ Excel (.xlsx)</span>
+              <span className="text-[11px] font-normal opacity-85">גיבוי נתונים מלא של כל המערכת</span>
+            </button>
+
+            {/* 2. Blank Template (Headers Only - Single Current Month) */}
+            <button
+              onClick={() => handleExportXLSX(true)}
+              className="p-4 bg-[#FFF8E1] hover:bg-[#FFECB3] dark:bg-amber-950/40 dark:hover:bg-amber-900/50 text-[#F57F17] dark:text-amber-300 border border-[#FFE082] dark:border-amber-700/60 font-bold text-xs rounded-xl shadow-xs transition cursor-pointer flex flex-col items-center justify-center gap-2 text-center"
+            >
+              <span className="text-2xl">📋</span>
+              <span className="text-sm font-black">הורד תבנית ריקה (Excel)</span>
+              <span className="text-[11px] font-normal opacity-85">כותרות בלבד לחודש הנוכחי ללא נתונים אישיים</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Import Section */}
+        <div className="bg-[#FAF7F2] dark:bg-[#252525] p-6 rounded-2xl border border-[#E8E2D8] dark:border-stone-800 space-y-4 transition-colors">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-[#E3F2FD] dark:bg-sky-950/60 text-[#1976D2] dark:text-sky-300 border border-[#BBDEFB] dark:border-sky-800 rounded-xl flex items-center justify-center text-xl font-black shrink-0">
+              📥
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100">ייבוא נתונים מקובץ Excel</h3>
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                העלו קובץ גיבוי או תבנית שמילאתם. המערכת תשחזר את כל החשבונות, היתרות, התקציב, המחשבונים והמשימות.
+              </p>
+            </div>
+          </div>
+
+          <input 
+            type="file" 
+            accept=".xlsx, .xls, .csv, .json" 
+            onChange={handleFileSelect} 
+            className="hidden" 
+            id="data-file-upload" 
+          />
+          <label 
+            htmlFor="data-file-upload" 
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!isDraggingFile) setIsDraggingFile(true);
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsDraggingFile(false);
+            }}
+            onDrop={handleFileDrop}
+            className={`block w-full py-6 px-4 text-center border-2 border-dashed font-bold text-xs rounded-xl shadow-xs transition cursor-pointer space-y-1.5 ${
+              isDraggingFile
+                ? 'bg-[#E8F5E9] dark:bg-emerald-950/50 border-[#2E7D32] text-[#2E7D32] scale-[1.01]'
+                : 'bg-[#FFFFFF] hover:bg-[#F2ECE1] dark:bg-[#1E1E1E] dark:hover:bg-stone-800 text-stone-700 dark:text-stone-200 border-[#DDD6CA] dark:border-stone-700'
+            }`}
+          >
+            <div className="text-3xl">{isDraggingFile ? '📂' : '📁'}</div>
+            <div className="text-stone-900 dark:text-stone-100 font-black text-sm">
+              {isDraggingFile ? 'שחרר כאן כדי לטעון את הקובץ' : 'לחצו כאן או גררו קובץ Excel (.xlsx) לייבוא'}
+            </div>
+            <div className="text-[11px] text-stone-400 dark:text-stone-500 font-normal">תמיכה מלאה בכל קבצי הגיבוי והתבניות (Excel / CSV)</div>
+          </label>
+        </div>
+
+        {/* User Mapping Modal (Step 2 of Import) */}
+        {showMappingModal && pendingImportData && (
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+            <div className="bg-white dark:bg-[#1E1E1E] rounded-3xl shadow-2xl border border-[#E8E2D8] dark:border-stone-800 max-w-lg w-full p-6 space-y-5 text-right font-sans max-h-[90vh] overflow-y-auto" dir="rtl">
+              <div className="flex items-center justify-between border-b border-[#E8E2D8] dark:border-stone-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">🔄</span>
+                  <div>
+                    <h3 className="text-lg font-black text-stone-900 dark:text-stone-100">שלב מיפוי משתמשים לייבוא</h3>
+                    <span className="text-xs text-stone-500 dark:text-stone-400">התאמת בעלי חשבונות מהקובץ לחברי החדר הנוכחי</span>
                   </div>
-                  <p>
-                    בחר עבור כל בעל חשבון מהקובץ לאיזה חבר מהחדר לשייך את נכסיו:
-                  </p>
                 </div>
-              );
-            })()}
+                <button
+                  type="button"
+                  onClick={() => setShowMappingModal(false)}
+                  className="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 p-1 text-lg font-bold cursor-pointer"
+                  aria-label="סגור"
+                >
+                  ✕
+                </button>
+              </div>
 
-            <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
-              {pendingImportData.distinctOwners.map((rawOwner) => {
-                const count = pendingImportData.ownerCounts[rawOwner] || 0;
+              {/* Import Preview Summary */}
+              {(() => {
+                const accCount = pendingImportData.rawAccounts?.length || 0;
+                const monthsCount = pendingImportData.newMonths?.length || 0;
+                const budgetCount = Array.isArray(pendingImportData.rawBudget)
+                  ? pendingImportData.rawBudget.length
+                  : pendingImportData.rawBudget && typeof pendingImportData.rawBudget === 'object'
+                  ? Object.values(pendingImportData.rawBudget).reduce((s, arr) => s + (Array.isArray(arr) ? arr.length : 0), 0)
+                  : 0;
+                const tasksCount = Array.isArray(pendingImportData.rawTasks) ? pendingImportData.rawTasks.length : 0;
+                const hasCalcs = Boolean(pendingImportData.rawCalculators);
+
                 return (
-                  <div key={rawOwner} className="bg-[#FAF7F2] dark:bg-[#252525] p-3 rounded-xl border border-[#E8E2D8] dark:border-stone-800 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
-                        בעל חשבון בקובץ: <span className="text-[#2E7D32] dark:text-emerald-400 font-black">{rawOwner}</span>
+                  <div className="bg-[#FAF7F2] dark:bg-[#252525] p-3.5 rounded-xl border border-[#E8E2D8] dark:border-stone-800 text-xs text-stone-600 dark:text-stone-300 space-y-2.5">
+                    <p className="font-bold text-stone-800 dark:text-stone-200">
+                      תצוגה מקדימה של הנתונים שזוהו בקובץ:
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-stone-800 border border-[#DDD6CA] dark:border-stone-700 font-bold text-[11px] text-stone-800 dark:text-stone-200">
+                        {accCount} חשבונות
                       </span>
-                      <span className="text-[10px] bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200 px-2 py-0.5 rounded-full font-bold">
-                        {count} חשבונות
+                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-stone-800 border border-[#DDD6CA] dark:border-stone-700 font-bold text-[11px] text-stone-800 dark:text-stone-200">
+                        {monthsCount} חודשים
                       </span>
+                      {budgetCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#E8F5E9] border border-[#C8E6C9] font-bold text-[11px] text-[#2E7D32]">
+                          {budgetCount} סעיפי תקציב
+                        </span>
+                      )}
+                      {hasCalcs && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#E3F2FD] border border-[#BBDEFB] font-bold text-[11px] text-[#1565C0]">
+                          נתוני מחשבונים
+                        </span>
+                      )}
+                      {tasksCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 font-bold text-[11px] text-amber-800">
+                          {tasksCount} משימות
+                        </span>
+                      )}
                     </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[10px] text-stone-500 dark:text-stone-400 font-bold block">
-                        שייך לחבר בחדר הנוכחי:
-                      </label>
-                      <select
-                        value={userMapping[rawOwner] || ''}
-                        onChange={(e) => setUserMapping({ ...userMapping, [rawOwner]: e.target.value })}
-                        className="w-full bg-white dark:bg-stone-800 border border-[#DDD6CA] dark:border-stone-700 text-stone-900 dark:text-stone-100 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#4A90E2] cursor-pointer"
-                      >
-                        {users.map(u => {
-                          const uUid = u.uid || u.id;
-                          const uName = u.displayName || u.name;
-                          return (
-                            <option key={uUid} value={uUid}>
-                              {uName} ({u.email || uUid})
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
+                    <p>
+                      בחר עבור כל בעל חשבון מהקובץ לאיזה חבר מהחדר לשייך את נכסיו:
+                    </p>
                   </div>
                 );
-              })}
-            </div>
+              })()}
 
-            <div className="flex items-center gap-3 pt-3 border-t border-[#E8E2D8] dark:border-stone-800">
-              <button
-                type="button"
-                onClick={() => setShowMappingModal(false)}
-                className="flex-1 py-2.5 bg-[#FAF7F2] hover:bg-[#F2ECE1] dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 font-bold text-xs rounded-xl border border-[#DDD6CA] dark:border-stone-700 transition cursor-pointer"
-              >
-                ביטול
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmImport}
-                disabled={isProcessingImport}
-                className="flex-1 py-2.5 bg-[#2E7D32] hover:bg-[#1B5E20] dark:bg-emerald-700 dark:hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                <span>✓</span>
-                <span>{isProcessingImport ? 'מייבא ומסנכרן...' : 'אשר ייבוא ושיוך נתונים'}</span>
-              </button>
+              <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+                {pendingImportData.distinctOwners.map((rawOwner) => {
+                  const count = pendingImportData.ownerCounts[rawOwner] || 0;
+                  return (
+                    <div key={rawOwner} className="bg-[#FAF7F2] dark:bg-[#252525] p-3 rounded-xl border border-[#E8E2D8] dark:border-stone-800 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                          בעל חשבון בקובץ: <span className="text-[#2E7D32] dark:text-emerald-400 font-black">{rawOwner}</span>
+                        </span>
+                        <span className="text-[10px] bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200 px-2 py-0.5 rounded-full font-bold">
+                          {count} חשבונות
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[10px] text-stone-500 dark:text-stone-400 font-bold block">
+                          שייך לחבר בחדר הנוכחי:
+                        </label>
+                        <select
+                          value={userMapping[rawOwner] || ''}
+                          onChange={(e) => setUserMapping({ ...userMapping, [rawOwner]: e.target.value })}
+                          className="w-full bg-white dark:bg-stone-800 border border-[#DDD6CA] dark:border-stone-700 text-stone-900 dark:text-stone-100 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#4A90E2] cursor-pointer"
+                        >
+                          {users.map(u => {
+                            const uUid = u.uid || u.id;
+                            const uName = u.displayName || u.name;
+                            return (
+                              <option key={uUid} value={uUid}>
+                                {uName} ({u.email || uUid})
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-3 pt-3 border-t border-[#E8E2D8] dark:border-stone-800">
+                <button
+                  type="button"
+                  onClick={() => setShowMappingModal(false)}
+                  className="flex-1 py-2.5 bg-[#FAF7F2] hover:bg-[#F2ECE1] dark:bg-stone-800 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 font-bold text-xs rounded-xl border border-[#DDD6CA] dark:border-stone-700 transition cursor-pointer"
+                >
+                  ביטול
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmImport}
+                  disabled={isProcessingImport}
+                  className="flex-1 py-2.5 bg-[#2E7D32] hover:bg-[#1B5E20] dark:bg-emerald-700 dark:hover:bg-emerald-800 text-white font-bold text-xs rounded-xl shadow-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  <span>✓</span>
+                  <span>{isProcessingImport ? 'מייבא ומסנכרן...' : 'אשר ייבוא ושיוך נתונים'}</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+
+      {/* Print-Only Executive Monthly PDF Report */}
+      <MonthlyPrintReport
+        roomName={roomName || currentRoom?.name || 'החדר הפיננסי'}
+        selectedMonth={activeReportMonth}
+        roomStats={roomStats}
+        budgetTotals={budgetTotals}
+        accounts={accounts}
+        users={users}
+        goals={goals}
+        roomCurrency={roomCurrency}
+        rates={rates}
+        isPrivacyMode={isPrivacyMode}
+      />
+    </>
   );
 }

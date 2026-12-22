@@ -21,6 +21,8 @@ export default function DashboardModule({
   activeUserId,
   budget,
   onUpdateBudget,
+  goals = [],
+  onUpdateGoals,
   roomCurrency = 'ILS',
   rates
 }) {
@@ -87,6 +89,8 @@ export default function DashboardModule({
           <SharedDashboard
             roomStats={roomStats}
             budgetTotals={budgetTotals}
+            goals={goals}
+            onUpdateGoals={onUpdateGoals}
             isPrivacyMode={isPrivacyMode}
             roomCurrency={roomCurrency}
             rates={rates}
@@ -105,6 +109,8 @@ export default function DashboardModule({
             isSingleMember={isSingleMember}
             roomStats={roomStats}
             budgetTotals={budgetTotals}
+            goals={goals}
+            onUpdateGoals={onUpdateGoals}
             activeUserId={activeUserId}
             isPrivacyMode={isPrivacyMode}
             roomCurrency={roomCurrency}
