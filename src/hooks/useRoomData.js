@@ -4,7 +4,8 @@ import {
   setDoc,
   collection,
   onSnapshot,
-  deleteDoc
+  deleteDoc,
+  writeBatch
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { 
@@ -24,7 +25,12 @@ import {
   decryptSettingsFromCloud 
 } from '../utils/crypto';
 
-export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMonth) {
+const MONTH_FORMAT_REGEX = /^(0[1-9]|1[0-2])\/\d{4}$/;
+const DEBOUNCE_MS = 450;
+
+export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMonth, options = {}) {
+  const { onSyncError, roomCurrency = 'ILS' } = options;
+
   const [accounts, setAccounts] = useState(INITIAL_ACCOUNTS);
   const [budget, setBudget] = useState(DEFAULT_BUDGET);
   const [monthsList, setMonthsList] = useState(DEFAULT_MONTHS);
@@ -39,9 +45,27 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
   });
   const [isCloudSynced, setIsCloudSynced] = useState(false);
 
-  // Selected month ref for stale-closure-free access in Firestore callbacks
+  // Refs for stale-closure-free access & keeping mutations pure outside setState updaters
   const selectedMonthRef = useRef(selectedMonth);
   selectedMonthRef.current = selectedMonth;
+
+  const accountsRef = useRef(accounts);
+  accountsRef.current = accounts;
+
+  const monthsListRef = useRef(monthsList);
+  monthsListRef.current = monthsList;
+
+  const calculatorsRef = useRef(calculatorsData);
+  calculatorsRef.current = calculatorsData;
+
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
+
+  const onSyncErrorRef = useRef(onSyncError);
+  onSyncErrorRef.current = onSyncError;
+
+  const roomCurrencyRef = useRef(roomCurrency);
+  roomCurrencyRef.current = roomCurrency;
 
   // Track room initialization to ensure default month is ALWAYS the latest month available
   const initializedRoomIdRef = useRef(null);
@@ -50,6 +74,30 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
   // Room Cryptographic Key Management (AES-GCM 256-bit with PBKDF2)
   const roomCryptoKeyRef = useRef(null);
   const [roomCryptoKey, setRoomCryptoKey] = useState(null);
+
+  // Pending debounced sync timers & flush functions keyed by entity (e.g. accId, 'budget', 'calculators')
+  const pendingTimersRef = useRef(new Map());
+
+  const scheduleDebouncedSync = useCallback((debounceKey, fn) => {
+    const existing = pendingTimersRef.current.get(debounceKey);
+    if (existing) {
+      clearTimeout(existing.timer);
+    }
+    const timer = setTimeout(() => {
+      pendingTimersRef.current.delete(debounceKey);
+      fn();
+    }, DEBOUNCE_MS);
+    pendingTimersRef.current.set(debounceKey, { timer, fn });
+  }, []);
+
+  const flushPendingSyncs = useCallback(() => {
+    const entries = Array.from(pendingTimersRef.current.values());
+    pendingTimersRef.current.clear();
+    entries.forEach(({ timer, fn }) => {
+      clearTimeout(timer);
+      fn();
+    });
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -74,406 +122,529 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
   // Sync active room data (accounts, budget, months, calculators, tasks) with transparent client-side decryption
   useEffect(() => {
     if (!currentRoom || !authUser || !db) {
+      flushPendingSyncs();
       setAccounts(INITIAL_ACCOUNTS);
       setBudget(DEFAULT_BUDGET);
       setMonthsList(DEFAULT_MONTHS);
       setCalculatorsData(DEFAULT_CALCULATORS_DATA);
+      setTasks(DEFAULT_TASKS);
       setIsCloudSynced(false);
       initializedRoomIdRef.current = null;
       prevLatestMonthRef.current = null;
       return;
     }
 
+    let isActive = true;
     const roomId = currentRoom.id;
+    const seq = { accounts: 0, budget: 0, months: 0, calcs: 0, tasks: 0 };
 
     // Accounts
-    const accountsRef = collection(db, 'rooms', roomId, 'accounts');
-    const unsubAccounts = onSnapshot(accountsRef, async (snapshot) => {
-      if (!snapshot.empty) {
-        const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
-        const cloudAccs = await Promise.all(
-          snapshot.docs.map(async d => {
-            const acc = await decryptAccountFromCloud({ id: d.id, ...d.data() }, key);
-            return { ...acc, currency: normalizeCurrencyCode(acc.currency) };
-          })
-        );
-        const sortedAccs = sortAccountsByDataEntryOrder(cloudAccs);
-        setAccounts(sortedAccs);
-        setIsCloudSynced(true);
-      } else {
-        setAccounts([]);
+    const accountsColRef = collection(db, 'rooms', roomId, 'accounts');
+    const unsubAccounts = onSnapshot(accountsColRef, async (snapshot) => {
+      const mySeq = ++seq.accounts;
+      try {
+        if (!snapshot.empty) {
+          const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
+          const cloudAccs = await Promise.all(
+            snapshot.docs.map(async d => {
+              const acc = await decryptAccountFromCloud({ id: d.id, ...d.data() }, key);
+              return { ...acc, currency: normalizeCurrencyCode(acc.currency) };
+            })
+          );
+          if (!isActive || mySeq !== seq.accounts) return;
+          const sortedAccs = sortAccountsByDataEntryOrder(cloudAccs);
+          accountsRef.current = sortedAccs;
+          setAccounts(sortedAccs);
+          setIsCloudSynced(true);
+        } else {
+          if (!isActive || mySeq !== seq.accounts) return;
+          accountsRef.current = [];
+          setAccounts([]);
+          setIsCloudSynced(true);
+        }
+      } catch (err) {
+        console.warn("Firestore accounts decrypt notice:", err);
       }
     }, (err) => console.warn("Firestore accounts sync notice:", err));
 
     // Budget
     const budgetDocRef = doc(db, 'rooms', roomId, 'settings', 'budget');
     const unsubBudget = onSnapshot(budgetDocRef, async (docSnap) => {
-      if (docSnap.exists()) {
-        const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
-        const decrypted = await decryptSettingsFromCloud(docSnap.data(), key);
-        setBudget(decrypted || DEFAULT_BUDGET);
-      } else {
-        setBudget(DEFAULT_BUDGET);
+      const mySeq = ++seq.budget;
+      try {
+        if (docSnap.exists()) {
+          const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
+          const decrypted = await decryptSettingsFromCloud(docSnap.data(), key);
+          if (!isActive || mySeq !== seq.budget) return;
+          setBudget(decrypted || DEFAULT_BUDGET);
+        } else {
+          if (!isActive || mySeq !== seq.budget) return;
+          setBudget(DEFAULT_BUDGET);
+        }
+      } catch (err) {
+        console.warn("Firestore budget decrypt notice:", err);
       }
     }, (err) => console.warn("Firestore budget sync notice:", err));
 
     // Months
     const monthsDocRef = doc(db, 'rooms', roomId, 'settings', 'months');
     const unsubMonths = onSnapshot(monthsDocRef, async (docSnap) => {
-      if (docSnap.exists()) {
-        const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
-        const decrypted = await decryptSettingsFromCloud(docSnap.data(), key);
-        if (decrypted && decrypted.monthsList && decrypted.monthsList.length > 0) {
-          const sorted = sortMonths(decrypted.monthsList);
-          setMonthsList(sorted);
-          const latestMonth = sorted[sorted.length - 1];
+      const mySeq = ++seq.months;
+      try {
+        if (docSnap.exists()) {
+          const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
+          const decrypted = await decryptSettingsFromCloud(docSnap.data(), key);
+          if (!isActive || mySeq !== seq.months) return;
+          if (decrypted && decrypted.monthsList && decrypted.monthsList.length > 0) {
+            const sorted = sortMonths(decrypted.monthsList);
+            monthsListRef.current = sorted;
+            setMonthsList(sorted);
+            const latestMonth = sorted[sorted.length - 1];
 
-          try {
-            localStorage.setItem(`fin_tracker_latest_month_${roomId}`, latestMonth);
-            localStorage.setItem('fin_tracker_global_latest_month', latestMonth);
-          } catch {}
+            try {
+              localStorage.setItem(`fin_tracker_latest_month_${roomId}`, latestMonth);
+              localStorage.setItem('fin_tracker_global_latest_month', latestMonth);
+            } catch {}
 
-          // When entering a room or loading room data for the first time,
-          // the default displayed month must ALWAYS be the latest available month.
-          if (initializedRoomIdRef.current !== roomId) {
-            initializedRoomIdRef.current = roomId;
-            prevLatestMonthRef.current = latestMonth;
-            if (setSelectedMonth) {
-              setSelectedMonth(latestMonth);
-            }
-          } else if (
-            prevLatestMonthRef.current &&
-            latestMonth !== prevLatestMonthRef.current &&
-            selectedMonthRef.current === prevLatestMonthRef.current
-          ) {
-            // New latest month added while user was viewing the previous latest month
-            prevLatestMonthRef.current = latestMonth;
-            if (setSelectedMonth) {
-              setSelectedMonth(latestMonth);
-            }
-          } else if (selectedMonthRef.current && !sorted.includes(selectedMonthRef.current)) {
-            // Fallback if the active month was deleted
-            prevLatestMonthRef.current = latestMonth;
-            if (setSelectedMonth) {
-              setSelectedMonth(latestMonth);
+            // When entering a room or loading room data for the first time,
+            // the default displayed month must ALWAYS be the latest available month.
+            if (initializedRoomIdRef.current !== roomId) {
+              initializedRoomIdRef.current = roomId;
+              prevLatestMonthRef.current = latestMonth;
+              if (setSelectedMonth) {
+                setSelectedMonth(latestMonth);
+              }
+            } else if (
+              prevLatestMonthRef.current &&
+              latestMonth !== prevLatestMonthRef.current &&
+              selectedMonthRef.current === prevLatestMonthRef.current
+            ) {
+              // New latest month added while user was viewing the previous latest month
+              prevLatestMonthRef.current = latestMonth;
+              if (setSelectedMonth) {
+                setSelectedMonth(latestMonth);
+              }
+            } else if (selectedMonthRef.current && !sorted.includes(selectedMonthRef.current)) {
+              // Fallback if the active month was deleted
+              prevLatestMonthRef.current = latestMonth;
+              if (setSelectedMonth) {
+                setSelectedMonth(latestMonth);
+              }
             }
           }
-        }
-      } else {
-        setMonthsList(DEFAULT_MONTHS);
-        const fallbackMonth = DEFAULT_MONTHS[DEFAULT_MONTHS.length - 1];
-        try {
-          localStorage.setItem(`fin_tracker_latest_month_${roomId}`, fallbackMonth);
-          localStorage.setItem('fin_tracker_global_latest_month', fallbackMonth);
-        } catch {}
+        } else {
+          if (!isActive || mySeq !== seq.months) return;
+          monthsListRef.current = DEFAULT_MONTHS;
+          setMonthsList(DEFAULT_MONTHS);
+          const fallbackMonth = DEFAULT_MONTHS[DEFAULT_MONTHS.length - 1];
+          try {
+            localStorage.setItem(`fin_tracker_latest_month_${roomId}`, fallbackMonth);
+            localStorage.setItem('fin_tracker_global_latest_month', fallbackMonth);
+          } catch {}
 
-        if (initializedRoomIdRef.current !== roomId) {
-          initializedRoomIdRef.current = roomId;
-          prevLatestMonthRef.current = fallbackMonth;
-          if (setSelectedMonth) setSelectedMonth(fallbackMonth);
-        } else if (selectedMonthRef.current && !DEFAULT_MONTHS.includes(selectedMonthRef.current)) {
-          prevLatestMonthRef.current = fallbackMonth;
-          if (setSelectedMonth) setSelectedMonth(fallbackMonth);
+          if (initializedRoomIdRef.current !== roomId) {
+            initializedRoomIdRef.current = roomId;
+            prevLatestMonthRef.current = fallbackMonth;
+            if (setSelectedMonth) setSelectedMonth(fallbackMonth);
+          } else if (selectedMonthRef.current && !DEFAULT_MONTHS.includes(selectedMonthRef.current)) {
+            prevLatestMonthRef.current = fallbackMonth;
+            if (setSelectedMonth) setSelectedMonth(fallbackMonth);
+          }
         }
+      } catch (err) {
+        console.warn("Firestore months decrypt notice:", err);
       }
     }, (err) => console.warn("Firestore months sync notice:", err));
 
     // Calculators
     const calcsDocRef = doc(db, 'rooms', roomId, 'settings', 'calculators');
     const unsubCalcs = onSnapshot(calcsDocRef, async (docSnap) => {
-      if (docSnap.exists()) {
-        const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
-        const decrypted = await decryptSettingsFromCloud(docSnap.data(), key);
-        if (decrypted && decrypted.data) {
-          setCalculatorsData(decrypted.data);
+      const mySeq = ++seq.calcs;
+      try {
+        if (docSnap.exists()) {
+          const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
+          const decrypted = await decryptSettingsFromCloud(docSnap.data(), key);
+          if (!isActive || mySeq !== seq.calcs) return;
+          if (decrypted && decrypted.data) {
+            calculatorsRef.current = decrypted.data;
+            setCalculatorsData(decrypted.data);
+          }
+        } else {
+          if (!isActive || mySeq !== seq.calcs) return;
+          calculatorsRef.current = DEFAULT_CALCULATORS_DATA;
+          setCalculatorsData(DEFAULT_CALCULATORS_DATA);
         }
-      } else {
-        setCalculatorsData(DEFAULT_CALCULATORS_DATA);
+      } catch (err) {
+        console.warn("Firestore calcs decrypt notice:", err);
       }
     }, (err) => console.warn("Firestore calcs sync notice:", err));
 
     // Tasks
     const tasksDocRef = doc(db, 'rooms', roomId, 'settings', 'tasks');
     const unsubTasks = onSnapshot(tasksDocRef, async (docSnap) => {
-      if (docSnap.exists()) {
-        const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
-        const decrypted = await decryptSettingsFromCloud(docSnap.data(), key);
-        if (decrypted && Array.isArray(decrypted.tasks)) {
-          setTasks(decrypted.tasks);
+      const mySeq = ++seq.tasks;
+      try {
+        if (docSnap.exists()) {
+          const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(roomId));
+          const decrypted = await decryptSettingsFromCloud(docSnap.data(), key);
+          if (!isActive || mySeq !== seq.tasks) return;
+          if (decrypted && Array.isArray(decrypted.tasks)) {
+            tasksRef.current = decrypted.tasks;
+            setTasks(decrypted.tasks);
+          }
+        } else {
+          if (!isActive || mySeq !== seq.tasks) return;
+          try {
+            const roomSaved = localStorage.getItem(`fin_tracker_tasks_${roomId}`);
+            const restored = roomSaved ? JSON.parse(roomSaved) : DEFAULT_TASKS;
+            tasksRef.current = restored;
+            setTasks(restored);
+          } catch {
+            tasksRef.current = DEFAULT_TASKS;
+            setTasks(DEFAULT_TASKS);
+          }
         }
-      } else {
-        try {
-          const roomSaved = localStorage.getItem(`fin_tracker_tasks_${roomId}`);
-          setTasks(roomSaved ? JSON.parse(roomSaved) : DEFAULT_TASKS);
-        } catch {
-          setTasks(DEFAULT_TASKS);
-        }
+      } catch (err) {
+        console.warn("Firestore tasks decrypt notice:", err);
       }
     }, (err) => console.warn("Firestore tasks sync notice:", err));
 
     return () => {
+      isActive = false;
+      flushPendingSyncs();
       unsubAccounts();
       unsubBudget();
       unsubMonths();
       unsubCalcs();
       unsubTasks();
     };
-  }, [currentRoom?.id, authUser]);
+  }, [currentRoom?.id, authUser, flushPendingSyncs]);
+
+  const reportSyncError = useCallback((label, err) => {
+    console.error(`Error syncing ${label} to cloud:`, err);
+    if (onSyncErrorRef.current) {
+      onSyncErrorRef.current(`שגיאה בשמירת ${label} בענן. נא לבדוק את החיבור לאינטרנט.`);
+    }
+  }, []);
 
   // Cloud mutation functions
-  const syncAccountToCloud = useCallback(async (account) => {
+  const syncAccountToCloud = useCallback(async (account, opts = {}) => {
     if (db && authUser && currentRoom) {
       try { 
         const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(currentRoom.id));
         const cloudDoc = await encryptAccountForCloud(account, key);
         await setDoc(doc(db, 'rooms', currentRoom.id, 'accounts', account.id), cloudDoc); 
       } catch (e) {
-        console.error("Error syncing account to cloud:", e);
+        reportSyncError('חשבון', e);
+        if (opts.throwOnError) throw e;
       }
     }
-  }, [authUser, currentRoom]);
+  }, [authUser, currentRoom, reportSyncError]);
 
-  const deleteAccountFromCloud = useCallback(async (accId) => {
+  const syncMultipleAccountsToCloud = useCallback(async (accountsToSync) => {
+    if (!db || !authUser || !currentRoom || !accountsToSync?.length) return;
+    try {
+      const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(currentRoom.id));
+      const encryptedPairs = await Promise.all(
+        accountsToSync.map(async (account) => ({
+          id: account.id,
+          cloudDoc: await encryptAccountForCloud(account, key)
+        }))
+      );
+
+      if (typeof writeBatch === 'function') {
+        const batch = writeBatch(db);
+        encryptedPairs.forEach(({ id, cloudDoc }) => {
+          batch.set(doc(db, 'rooms', currentRoom.id, 'accounts', id), cloudDoc);
+        });
+        await batch.commit();
+      } else {
+        await Promise.all(
+          encryptedPairs.map(({ id, cloudDoc }) =>
+            setDoc(doc(db, 'rooms', currentRoom.id, 'accounts', id), cloudDoc)
+          )
+        );
+      }
+    } catch (e) {
+      reportSyncError('חשבונות', e);
+    }
+  }, [authUser, currentRoom, reportSyncError]);
+
+  const deleteAccountFromCloud = useCallback(async (accId, opts = {}) => {
     if (db && authUser && currentRoom) {
       try { 
         await deleteDoc(doc(db, 'rooms', currentRoom.id, 'accounts', accId)); 
       } catch (e) {
-        console.error("Error deleting account from cloud:", e);
+        reportSyncError('מחיקת חשבון', e);
+        if (opts.throwOnError) throw e;
       }
     }
-  }, [authUser, currentRoom]);
+  }, [authUser, currentRoom, reportSyncError]);
 
-  const syncBudgetToCloud = useCallback(async (newBudget) => {
+  const syncBudgetToCloud = useCallback(async (newBudget, opts = {}) => {
     if (db && authUser && currentRoom) {
       try { 
         const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(currentRoom.id));
         const cloudDoc = await encryptSettingsForCloud(newBudget, key);
         await setDoc(doc(db, 'rooms', currentRoom.id, 'settings', 'budget'), cloudDoc); 
       } catch (e) {
-        console.error("Error syncing budget to cloud:", e);
+        reportSyncError('תקציב', e);
+        if (opts.throwOnError) throw e;
       }
     }
-  }, [authUser, currentRoom]);
+  }, [authUser, currentRoom, reportSyncError]);
 
-  const syncMonthsToCloud = useCallback(async (newMonthsList) => {
+  const syncBudgetToCloudDebounced = useCallback((newBudget) => {
+    scheduleDebouncedSync('budget', () => {
+      syncBudgetToCloud(newBudget);
+    });
+  }, [scheduleDebouncedSync, syncBudgetToCloud]);
+
+  const syncMonthsToCloud = useCallback(async (newMonthsList, opts = {}) => {
     if (db && authUser && currentRoom) {
       try { 
         const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(currentRoom.id));
         const cloudDoc = await encryptSettingsForCloud({ monthsList: newMonthsList }, key);
         await setDoc(doc(db, 'rooms', currentRoom.id, 'settings', 'months'), cloudDoc); 
       } catch (e) {
-        console.error("Error syncing months to cloud:", e);
+        reportSyncError('חודשים', e);
+        if (opts.throwOnError) throw e;
       }
     }
-  }, [authUser, currentRoom]);
+  }, [authUser, currentRoom, reportSyncError]);
 
-  const syncCalculatorsToCloud = useCallback(async (newData) => {
+  const syncCalculatorsToCloud = useCallback(async (newData, opts = {}) => {
     if (db && authUser && currentRoom) {
       try { 
         const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(currentRoom.id));
         const cloudDoc = await encryptSettingsForCloud({ data: newData }, key);
         await setDoc(doc(db, 'rooms', currentRoom.id, 'settings', 'calculators'), cloudDoc); 
       } catch (e) {
-        console.error("Error syncing calculators to cloud:", e);
+        reportSyncError('מחשבונים', e);
+        if (opts.throwOnError) throw e;
       }
     }
-  }, [authUser, currentRoom]);
+  }, [authUser, currentRoom, reportSyncError]);
 
-  const syncTasksToCloud = useCallback(async (newTasks) => {
+  const syncTasksToCloud = useCallback(async (newTasks, opts = {}) => {
     if (db && authUser && currentRoom) {
       try { 
         const key = roomCryptoKeyRef.current || (await getRoomCryptoKey(currentRoom.id));
         const cloudDoc = await encryptSettingsForCloud({ tasks: newTasks }, key);
         await setDoc(doc(db, 'rooms', currentRoom.id, 'settings', 'tasks'), cloudDoc); 
       } catch (e) {
-        console.error("Error syncing tasks to cloud:", e);
+        reportSyncError('משימות', e);
+        if (opts.throwOnError) throw e;
       }
     }
-  }, [authUser, currentRoom]);
+  }, [authUser, currentRoom, reportSyncError]);
 
   const handleUpdateTasks = useCallback((newTasksOrUpdater) => {
-    setTasks(prev => {
-      const updated = typeof newTasksOrUpdater === 'function' ? newTasksOrUpdater(prev) : newTasksOrUpdater;
-      try {
-        const key = currentRoom?.id ? `fin_tracker_tasks_${currentRoom.id}` : 'fin_tracker_tasks_local';
-        localStorage.setItem(key, JSON.stringify(updated));
-      } catch (e) {
-        console.warn("Could not persist tasks to localStorage:", e);
-      }
-      syncTasksToCloud(updated);
-      return updated;
-    });
+    const prev = tasksRef.current;
+    const updated = typeof newTasksOrUpdater === 'function' ? newTasksOrUpdater(prev) : newTasksOrUpdater;
+    tasksRef.current = updated;
+    setTasks(updated);
+    try {
+      const key = currentRoom?.id ? `fin_tracker_tasks_${currentRoom.id}` : 'fin_tracker_tasks_local';
+      localStorage.setItem(key, JSON.stringify(updated));
+    } catch (e) {
+      console.warn("Could not persist tasks to localStorage:", e);
+    }
+    syncTasksToCloud(updated);
   }, [currentRoom?.id, syncTasksToCloud]);
 
-  // Account modification helpers
+  // Account modification helpers (side effects strictly outside React state updaters)
   const handleBalanceChange = useCallback((accId, month, value) => {
-    setAccounts(prev => prev.map(a => {
+    let updatedAcc = null;
+    const nextAccounts = accountsRef.current.map(a => {
       if (a.id === accId) {
-        const updatedAcc = { ...a, balances: { ...a.balances, [month]: value } };
-        syncAccountToCloud(updatedAcc);
+        updatedAcc = { ...a, balances: { ...a.balances, [month]: value } };
         return updatedAcc;
       }
       return a;
-    }));
-  }, [syncAccountToCloud]);
+    });
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
+    if (updatedAcc) {
+      const toSync = updatedAcc;
+      scheduleDebouncedSync(`acc_${accId}`, () => syncAccountToCloud(toSync));
+    }
+  }, [scheduleDebouncedSync, syncAccountToCloud]);
 
   const handleAccountNameChange = useCallback((accId, name) => {
-    setAccounts(prev => prev.map(a => {
+    let updatedAcc = null;
+    const nextAccounts = accountsRef.current.map(a => {
       if (a.id === accId) {
-        const updatedAcc = { ...a, name };
-        syncAccountToCloud(updatedAcc);
+        updatedAcc = { ...a, name };
         return updatedAcc;
       }
       return a;
-    }));
-  }, [syncAccountToCloud]);
+    });
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
+    if (updatedAcc) {
+      const toSync = updatedAcc;
+      scheduleDebouncedSync(`acc_${accId}`, () => syncAccountToCloud(toSync));
+    }
+  }, [scheduleDebouncedSync, syncAccountToCloud]);
 
   const handleAccountCurrencyChange = useCallback((accId, newCurrency) => {
     const normalized = normalizeCurrencyCode(newCurrency);
-    setAccounts(prev => prev.map(a => {
+    let updatedAcc = null;
+    const nextAccounts = accountsRef.current.map(a => {
       if (a.id === accId) {
-        const updatedAcc = { ...a, currency: normalized };
-        syncAccountToCloud(updatedAcc);
+        updatedAcc = { ...a, currency: normalized };
         return updatedAcc;
       }
       return a;
-    }));
+    });
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
+    if (updatedAcc) {
+      syncAccountToCloud(updatedAcc);
+    }
   }, [syncAccountToCloud]);
 
   const handleAccountCategoryChange = useCallback((accId, newCategory) => {
-    setAccounts(prev => {
-      const targetAcc = prev.find(a => a.id === accId);
-      if (!targetAcc || targetAcc.category === newCategory) return prev;
-      
-      const newCategoryAccs = prev.filter(a => a.category === newCategory);
-      const maxOrder = newCategoryAccs.reduce((max, a) => Math.max(max, a.order ?? 0), -1);
-      
-      const updated = { ...targetAcc, category: newCategory, order: maxOrder + 1 };
-      syncAccountToCloud(updated);
-      
-      const newAccs = prev.map(a => a.id === accId ? updated : a);
-      return sortAccountsByDataEntryOrder(newAccs);
-    });
+    const prev = accountsRef.current;
+    const targetAcc = prev.find(a => a.id === accId);
+    if (!targetAcc || targetAcc.category === newCategory) return;
+
+    const newCategoryAccs = prev.filter(a => a.category === newCategory);
+    const maxOrder = newCategoryAccs.reduce((max, a) => Math.max(max, a.order ?? 0), -1);
+
+    const updated = { ...targetAcc, category: newCategory, order: maxOrder + 1 };
+    const nextAccounts = sortAccountsByDataEntryOrder(prev.map(a => a.id === accId ? updated : a));
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
+    syncAccountToCloud(updated);
   }, [syncAccountToCloud]);
 
   const handleReorderAccount = useCallback((accId, direction, targetOwnerId) => {
-    setAccounts(prev => {
-      const targetAcc = prev.find(a => a.id === accId);
-      if (!targetAcc) return prev;
+    const prev = accountsRef.current;
+    const targetAcc = prev.find(a => a.id === accId);
+    if (!targetAcc) return;
 
-      const owner = targetOwnerId || targetAcc.ownerId;
-      const catAccs = prev
-        .filter(a => a.category === targetAcc.category && (!owner || a.ownerId === owner))
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const owner = targetOwnerId || targetAcc.ownerId;
+    const catAccs = prev
+      .filter(a => a.category === targetAcc.category && (!owner || a.ownerId === owner))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-      const idx = catAccs.findIndex(a => a.id === accId);
-      if (idx === -1) return prev;
-      if (direction === 'up' && idx === 0) return prev;
-      if (direction === 'down' && idx === catAccs.length - 1) return prev;
+    const idx = catAccs.findIndex(a => a.id === accId);
+    if (idx === -1) return;
+    if (direction === 'up' && idx === 0) return;
+    if (direction === 'down' && idx === catAccs.length - 1) return;
 
-      const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
-      const otherAcc = catAccs[swapIdx];
+    const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+    const otherAcc = catAccs[swapIdx];
 
-      const newCatAccs = [...catAccs];
-      newCatAccs[idx] = otherAcc;
-      newCatAccs[swapIdx] = targetAcc;
+    const newCatAccs = [...catAccs];
+    newCatAccs[idx] = otherAcc;
+    newCatAccs[swapIdx] = targetAcc;
 
-      const updatedMap = new Map();
-      newCatAccs.forEach((a, i) => {
-        const updated = { ...a, order: i };
-        syncAccountToCloud(updated);
-        updatedMap.set(a.id, updated);
-      });
+    const updatedList = newCatAccs.map((a, i) => ({ ...a, order: i }));
+    const updatedMap = new Map(updatedList.map(a => [a.id, a]));
 
-      const newAccounts = prev.map(a => updatedMap.get(a.id) || a);
-      return sortAccountsByDataEntryOrder(newAccounts);
-    });
-  }, [syncAccountToCloud]);
+    const nextAccounts = sortAccountsByDataEntryOrder(prev.map(a => updatedMap.get(a.id) || a));
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
+    syncMultipleAccountsToCloud(updatedList);
+  }, [syncMultipleAccountsToCloud]);
 
   const handleMoveAccountToPosition = useCallback((accId, targetCategory, targetIndex, targetOwnerId) => {
-    setAccounts(prev => {
-      const targetAcc = prev.find(a => a.id === accId);
-      if (!targetAcc) return prev;
+    const prev = accountsRef.current;
+    const targetAcc = prev.find(a => a.id === accId);
+    if (!targetAcc) return;
 
-      const owner = targetOwnerId || targetAcc.ownerId;
-      const isSameCategory = targetAcc.category === targetCategory;
-      const targetCatAccs = prev
-        .filter(a => a.category === targetCategory && (!owner || a.ownerId === owner) && a.id !== accId)
+    const owner = targetOwnerId || targetAcc.ownerId;
+    const isSameCategory = targetAcc.category === targetCategory;
+    const targetCatAccs = prev
+      .filter(a => a.category === targetCategory && (!owner || a.ownerId === owner) && a.id !== accId)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+    const validIndex = Math.max(0, Math.min(targetIndex, targetCatAccs.length));
+    targetCatAccs.splice(validIndex, 0, { ...targetAcc, category: targetCategory });
+
+    const updatedCategoryAccs = targetCatAccs.map((a, idx) => ({ ...a, order: idx }));
+
+    let updatedPrevCatAccs = [];
+    if (!isSameCategory) {
+      const prevCatAccs = prev
+        .filter(a => a.category === targetAcc.category && (!owner || a.ownerId === owner) && a.id !== accId)
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      updatedPrevCatAccs = prevCatAccs.map((a, idx) => ({ ...a, order: idx }));
+    }
 
-      const validIndex = Math.max(0, Math.min(targetIndex, targetCatAccs.length));
-      targetCatAccs.splice(validIndex, 0, { ...targetAcc, category: targetCategory });
+    const toSync = [...updatedCategoryAccs, ...updatedPrevCatAccs];
+    const updatedMap = new Map(toSync.map(a => [a.id, a]));
 
-      const updatedCategoryAccs = targetCatAccs.map((a, idx) => {
-        const updated = { ...a, order: idx };
-        syncAccountToCloud(updated);
-        return updated;
-      });
-
-      let updatedPrevCatAccs = [];
-      if (!isSameCategory) {
-        const prevCatAccs = prev
-          .filter(a => a.category === targetAcc.category && (!owner || a.ownerId === owner) && a.id !== accId)
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        updatedPrevCatAccs = prevCatAccs.map((a, idx) => {
-          const updated = { ...a, order: idx };
-          syncAccountToCloud(updated);
-          return updated;
-        });
-      }
-
-      const updatedMap = new Map();
-      updatedCategoryAccs.forEach(a => updatedMap.set(a.id, a));
-      updatedPrevCatAccs.forEach(a => updatedMap.set(a.id, a));
-
-      const updatedAccounts = prev.map(a => updatedMap.get(a.id) || a);
-      return sortAccountsByDataEntryOrder(updatedAccounts);
-    });
-  }, [syncAccountToCloud]);
+    const nextAccounts = sortAccountsByDataEntryOrder(prev.map(a => updatedMap.get(a.id) || a));
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
+    syncMultipleAccountsToCloud(toSync);
+  }, [syncMultipleAccountsToCloud]);
 
   const handleAddAccount = useCallback((category, targetOwnerId, activeMonth, defaultOwner) => {
     const owner = targetOwnerId || defaultOwner || 'default_user';
-    setAccounts(prev => {
-      const catAccounts = prev.filter(a => a.category === category && (!owner || a.ownerId === owner));
-      const maxOrder = catAccounts.reduce((max, a) => Math.max(max, a.order ?? 0), -1);
+    const prev = accountsRef.current;
+    const catAccounts = prev.filter(a => a.category === category && (!owner || a.ownerId === owner));
+    const maxOrder = catAccounts.reduce((max, a) => Math.max(max, a.order ?? 0), -1);
 
-      const newAcc = {
-        id: 'acc_' + Date.now(),
-        ownerId: owner,
-        category,
-        name: 'חשבון חדש',
-        currency: 'ILS',
-        balances: { [activeMonth]: 0 },
-        order: maxOrder + 1
-      };
-      syncAccountToCloud(newAcc);
-      return sortAccountsByDataEntryOrder([...prev, newAcc]);
-    });
+    const newAcc = {
+      id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ownerId: owner,
+      category,
+      name: 'חשבון חדש',
+      currency: normalizeCurrencyCode(roomCurrencyRef.current || 'ILS'),
+      balances: { [activeMonth]: 0 },
+      order: maxOrder + 1
+    };
+
+    const nextAccounts = sortAccountsByDataEntryOrder([...prev, newAcc]);
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
+    syncAccountToCloud(newAcc);
   }, [syncAccountToCloud]);
 
   const handleRemoveAccountFromMonth = useCallback((accId, month) => {
-    setAccounts(prev => prev.map(a => {
+    let updatedAcc = null;
+    const nextAccounts = accountsRef.current.map(a => {
       if (a.id === accId) {
         const updatedBalances = { ...a.balances };
         delete updatedBalances[month];
-        const updatedAcc = { ...a, balances: updatedBalances };
-        syncAccountToCloud(updatedAcc);
+        const updatedFlagged = { ...(a.flaggedMonths || {}) };
+        delete updatedFlagged[month];
+        updatedAcc = { ...a, balances: updatedBalances, flaggedMonths: updatedFlagged };
         return updatedAcc;
       }
       return a;
-    }));
+    });
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
+    if (updatedAcc) {
+      syncAccountToCloud(updatedAcc);
+    }
   }, [syncAccountToCloud]);
 
   const handleDeleteAccountCompletely = useCallback((accId) => {
-    setAccounts(prev => prev.filter(a => a.id !== accId));
+    const existingTimer = pendingTimersRef.current.get(`acc_${accId}`);
+    if (existingTimer) {
+      clearTimeout(existingTimer.timer);
+      pendingTimersRef.current.delete(`acc_${accId}`);
+    }
+    const nextAccounts = accountsRef.current.filter(a => a.id !== accId);
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
     deleteAccountFromCloud(accId);
   }, [deleteAccountFromCloud]);
 
   const handleDeleteMonth = useCallback((monthToDelete) => {
-    if (monthsList.length <= 1) return;
-    const newMonths = monthsList.filter(m => m !== monthToDelete);
+    const curMonths = monthsListRef.current;
+    if (curMonths.length <= 1) return;
+    const newMonths = curMonths.filter(m => m !== monthToDelete);
     const sorted = sortMonths(newMonths);
     const newestMonth = sorted[sorted.length - 1];
+    monthsListRef.current = sorted;
     setMonthsList(sorted);
     syncMonthsToCloud(sorted);
 
@@ -487,22 +658,25 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
       }
     }
 
-    if (selectedMonth === monthToDelete && setSelectedMonth) {
+    if (selectedMonthRef.current === monthToDelete && setSelectedMonth) {
       setSelectedMonth(newestMonth);
     }
-    setAccounts(prev => prev.map(a => {
+
+    const updatedAccounts = accountsRef.current.map(a => {
       const updatedBalances = { ...a.balances };
       delete updatedBalances[monthToDelete];
       const updatedFlagged = { ...(a.flaggedMonths || {}) };
       delete updatedFlagged[monthToDelete];
-      const updatedAcc = { ...a, balances: updatedBalances, flaggedMonths: updatedFlagged };
-      syncAccountToCloud(updatedAcc);
-      return updatedAcc;
-    }));
-  }, [monthsList, selectedMonth, setSelectedMonth, syncMonthsToCloud, syncAccountToCloud, currentRoom?.id]);
+      return { ...a, balances: updatedBalances, flaggedMonths: updatedFlagged };
+    });
+    accountsRef.current = updatedAccounts;
+    setAccounts(updatedAccounts);
+    syncMultipleAccountsToCloud(updatedAccounts);
+  }, [setSelectedMonth, syncMonthsToCloud, syncMultipleAccountsToCloud, currentRoom?.id]);
 
   const handleToggleFlagAccount = useCallback((accId, month) => {
-    setAccounts(prev => prev.map(a => {
+    let updatedAcc = null;
+    const nextAccounts = accountsRef.current.map(a => {
       if (a.id === accId) {
         const currentFlagged = a.flaggedMonths || {};
         const isFlagged = Boolean(currentFlagged[month]);
@@ -512,23 +686,35 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
         } else {
           updatedFlagged[month] = true;
         }
-        const updatedAcc = { ...a, flaggedMonths: updatedFlagged };
-        syncAccountToCloud(updatedAcc);
+        updatedAcc = { ...a, flaggedMonths: updatedFlagged };
         return updatedAcc;
       }
       return a;
-    }));
+    });
+    accountsRef.current = nextAccounts;
+    setAccounts(nextAccounts);
+    if (updatedAcc) {
+      syncAccountToCloud(updatedAcc);
+    }
   }, [syncAccountToCloud]);
 
-  const handleAddNewMonth = useCallback((newMonthName) => {
-    if (!newMonthName || monthsList.includes(newMonthName)) return;
-    const latestMonth = monthsList[monthsList.length - 1];
-    const newMonths = sortMonths([...monthsList, newMonthName]);
+  const handleAddNewMonth = useCallback((newMonthName, optionsArg = {}) => {
+    const trimmed = String(newMonthName || '').trim();
+    if (!MONTH_FORMAT_REGEX.test(trimmed)) return false;
+
+    const curMonths = monthsListRef.current;
+    if (curMonths.includes(trimmed)) return false;
+
+    const newMonths = sortMonths([...curMonths, trimmed]);
     const newestMonth = newMonths[newMonths.length - 1];
-    
+    const insertedIdx = newMonths.indexOf(trimmed);
+    const sourceMonth = insertedIdx > 0 ? newMonths[insertedIdx - 1] : null;
+    const flagAllAccounts = Boolean(optionsArg.flagAll);
+
+    monthsListRef.current = newMonths;
     setMonthsList(newMonths);
     if (setSelectedMonth) {
-      setSelectedMonth(newestMonth);
+      setSelectedMonth(trimmed);
     }
     prevLatestMonthRef.current = newestMonth;
     if (currentRoom?.id) {
@@ -541,26 +727,31 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
     }
     syncMonthsToCloud(newMonths);
 
-    setAccounts(prev => prev.map(a => {
-      const updatedAcc = {
+    const updatedAccounts = accountsRef.current.map(a => {
+      const updatedFlagged = flagAllAccounts
+        ? { ...(a.flaggedMonths || {}), [trimmed]: true }
+        : a.flaggedMonths;
+      return {
         ...a,
+        ...(updatedFlagged ? { flaggedMonths: updatedFlagged } : {}),
         balances: {
           ...a.balances,
-          [newMonthName]: latestMonth ? (a.balances[latestMonth] ?? 0) : 0
+          [trimmed]: sourceMonth ? (a.balances?.[sourceMonth] ?? 0) : 0
         }
       };
-      syncAccountToCloud(updatedAcc);
-      return updatedAcc;
-    }));
-  }, [monthsList, setSelectedMonth, syncMonthsToCloud, syncAccountToCloud, currentRoom?.id]);
+    });
+    accountsRef.current = updatedAccounts;
+    setAccounts(updatedAccounts);
+    syncMultipleAccountsToCloud(updatedAccounts);
+    return true;
+  }, [setSelectedMonth, syncMonthsToCloud, syncMultipleAccountsToCloud, currentRoom?.id]);
 
   const updateCalculatorData = useCallback((module, newData) => {
-    setCalculatorsData(prev => {
-      const updated = { ...prev, [module]: newData };
-      syncCalculatorsToCloud(updated);
-      return updated;
-    });
-  }, [syncCalculatorsToCloud]);
+    const updated = { ...calculatorsRef.current, [module]: newData };
+    calculatorsRef.current = updated;
+    setCalculatorsData(updated);
+    scheduleDebouncedSync('calculators', () => syncCalculatorsToCloud(updated));
+  }, [scheduleDebouncedSync, syncCalculatorsToCloud]);
 
   return {
     accounts,
@@ -577,8 +768,10 @@ export function useRoomData(currentRoom, authUser, selectedMonth, setSelectedMon
     roomCryptoKey,
     // Mutations
     syncAccountToCloud,
+    syncMultipleAccountsToCloud,
     deleteAccountFromCloud,
     syncBudgetToCloud,
+    syncBudgetToCloudDebounced,
     syncMonthsToCloud,
     syncCalculatorsToCloud,
     syncTasksToCloud,

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 const ToastContext = createContext({
@@ -8,26 +8,44 @@ const ToastContext = createContext({
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  const timersRef = useRef(new Map());
 
   const removeToast = useCallback((id) => {
+    const timer = timersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setToasts(prev => prev.filter(t => t.id !== id));
   }, []);
 
   const showToast = useCallback((message, type = 'success', duration = 3500) => {
-    const id = 'toast_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+    const id = 'toast_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
     const newToast = { id, message, type };
 
-    setToasts(prev => [...prev, newToast]);
+    setToasts(prev => [...prev.slice(-3), newToast]);
 
     if (duration > 0) {
-      setTimeout(() => {
-        removeToast(id);
+      const timer = setTimeout(() => {
+        timersRef.current.delete(id);
+        setToasts(prev => prev.filter(t => t.id !== id));
       }, duration);
+      timersRef.current.set(id, timer);
     }
-  }, [removeToast]);
+  }, []);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
+
+  const contextValue = useMemo(() => ({ showToast, removeToast }), [showToast, removeToast]);
 
   return (
-    <ToastContext.Provider value={{ showToast, removeToast }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
       {/* Toast Notification Container (Floating Bottom-Center / RTL) */}
       <div 
@@ -43,7 +61,8 @@ export function ToastProvider({ children }) {
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-center justify-between gap-3 p-3.5 rounded-2xl shadow-xl border text-xs sm:text-sm font-bold transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 ${
+              role={isError ? 'alert' : 'status'}
+              className={`pointer-events-auto flex items-center justify-between gap-3 p-3.5 rounded-2xl shadow-xl border text-xs sm:text-sm font-bold transition-all duration-300 ${
                 isSuccess
                   ? 'bg-white dark:bg-slate-800 text-emerald-900 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700/60 shadow-emerald-500/10'
                   : isError
@@ -55,7 +74,7 @@ export function ToastProvider({ children }) {
                 {isSuccess && <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
                 {isError && <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />}
                 {isInfo && <Info className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />}
-                <span className="truncate">{toast.message}</span>
+                <span className="leading-snug break-words">{toast.message}</span>
               </div>
               <button
                 type="button"

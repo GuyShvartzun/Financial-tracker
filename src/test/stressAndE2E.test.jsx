@@ -357,7 +357,7 @@ describe('App End-to-End User Journey Simulation', () => {
     const aiTab = screen.getByRole('button', { name: 'יועץ פיננסי' });
     fireEvent.click(aiTab);
     await waitFor(() => {
-      expect(screen.getByText('Gemini 3.8 Flash')).toBeInTheDocument();
+      expect(screen.getByText('Gemini 2.5 Flash')).toBeInTheDocument();
       expect(screen.queryByText('חודש מוצג בדשבורד:')).not.toBeInTheDocument();
     });
 

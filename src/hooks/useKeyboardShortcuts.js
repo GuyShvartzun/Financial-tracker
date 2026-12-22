@@ -15,7 +15,7 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      if (isInput) return;
+      if (isInput || e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === 'p' || e.key === 'P' || e.key === 'פ') {
         e.preventDefault();

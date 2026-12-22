@@ -10,9 +10,10 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 );
 
 // Register Service Worker for PWA support
-if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((error) => {
+    const swUrl = `${import.meta.env.BASE_URL || './'}sw.js`;
+    navigator.serviceWorker.register(swUrl).catch((error) => {
       console.warn('SW registration failed:', error);
     });
   });

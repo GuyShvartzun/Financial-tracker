@@ -2,7 +2,44 @@ import React, { useState } from 'react';
 import * as XLSX from 'xlsx';
 import { sortMonths } from '../../utils/calculations';
 import { normalizeCurrencyCode } from '../../utils/formatters';
-import { DEFAULT_CALCULATORS_DATA, DEFAULT_TASKS } from '../../constants/initialData';
+import { DEFAULT_CALCULATORS_DATA } from '../../constants/initialData';
+
+const parseNumericCell = (val, fallback = 0) => {
+  if (val === undefined || val === null || val === '') return fallback;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
+  const cleaned = String(val).replace(/[₪$€,\s]/g, '').trim();
+  if (!cleaned) return fallback;
+  const parsed = parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+const strValPreserveZero = (val) => {
+  if (val === undefined || val === null) return '';
+  return String(val);
+};
+
+const normalizeMonthHeader = (rawKey) => {
+  const key = String(rawKey || '').trim();
+  const match = key.match(/^(\d{1,2})\/(\d{4})$/);
+  if (match) {
+    const mm = parseInt(match[1], 10);
+    if (mm >= 1 && mm <= 12) {
+      return `${String(mm).padStart(2, '0')}/${match[2]}`;
+    }
+  }
+  // Excel numeric date serial (e.g. 46235 -> 08/2026)
+  if (/^\d{5}$/.test(key)) {
+    const serial = parseInt(key, 10);
+    if (serial > 30000 && serial < 70000) {
+      const utcDays = serial - 25569;
+      const d = new Date(utcDays * 86400 * 1000);
+      if (!isNaN(d.getTime())) {
+        return `${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+      }
+    }
+  }
+  return null;
+};
 
 export default function DataExport({
   accounts = [],
@@ -111,11 +148,11 @@ export default function DataExport({
   // Helper to extract owner identifier from imported row
   const extractRawOwner = (row) => {
     return String(
+      row['שם בעל החשבון'] ||
+      row['בעל החשבון'] ||
+      row['בעל חשבון'] ||
       row['שיוך למשתמש'] || 
       row['שיוך משתמש'] || 
-      row['שם בעל החשבון'] || 
-      row['בעל החשבון'] || 
-      row['בעל חשבון'] || 
       row['OwnerID'] || 
       row['ownerId'] || 
       row['owner'] || 
@@ -273,22 +310,40 @@ export default function DataExport({
         const pension = currentCalcs.pension || {};
 
         // Mortgage general parameters
-        calcsExport.push({ 'מודול': 'משכנתא והלוואות', 'שיוך משתמש': 'כללי', 'שם שדה / מסלול': 'שווי נכס', 'ערך': mortgage.propertyValue || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שווי הנכס בשקלים' });
-        calcsExport.push({ 'מודול': 'משכנתא והלוואות', 'שיוך משתמש': 'כללי', 'שם שדה / מסלול': 'הכנסה חודשית נטו', 'ערך': mortgage.monthlyIncome || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'הכנסה חודשית משפחתית בשקלים' });
-        calcsExport.push({ 'מודול': 'משכנתא והלוואות', 'שיוך משתמש': 'כללי', 'שם שדה / מסלול': 'מדד המחירים לצרכן (אינפלציה צפויה %)', 'ערך': mortgage.expectedInflation || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'אינפלציה שנתית צפויה' });
-        calcsExport.push({ 'מודול': 'משכנתא והלוואות', 'שיוך משתמש': 'כללי', 'שם שדה / מסלול': 'מדד תשומות הבנייה (%)', 'ערך': mortgage.constructionInflation || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'מדד בנייה צפוי' });
+        calcsExport.push({ 'מודול': 'משכנתא והלוואות', 'שיוך משתמש': 'כללי', 'שם שדה / מסלול': 'שווי נכס', 'ערך': strValPreserveZero(mortgage.propertyValue), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שווי הנכס בשקלים' });
+        calcsExport.push({ 'מודול': 'משכנתא והלוואות', 'שיוך משתמש': 'כללי', 'שם שדה / מסלול': 'הכנסה חודשית נטו', 'ערך': strValPreserveZero(mortgage.monthlyIncome), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'הכנסה חודשית משפחתית בשקלים' });
+        calcsExport.push({ 'מודול': 'משכנתא והלוואות', 'שיוך משתמש': 'כללי', 'שם שדה / מסלול': 'מדד המחירים לצרכן (אינפלציה צפויה %)', 'ערך': strValPreserveZero(mortgage.expectedInflation), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'אינפלציה שנתית צפויה' });
+        calcsExport.push({ 'מודול': 'משכנתא והלוואות', 'שיוך משתמש': 'כללי', 'שם שדה / מסלול': 'מדד תשומות הבנייה (%)', 'ערך': strValPreserveZero(mortgage.constructionInflation), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'מדד בנייה צפוי' });
 
         // Mortgage tracks (Clean tabular format - no ugly JSON dump!)
         (mortgage.tracks || []).forEach(track => {
+          const scheduleMap = {
+            spitzer: 'שפיצר',
+            equal_capital: 'קרן שווה',
+            equal_principal: 'קרן שווה',
+            grace_partial: 'גרייס חלקי',
+            balloon: 'בלון'
+          };
+          const scheduleLabel = scheduleMap[track.scheduleType] || 'שפיצר';
+          const linkageLabel =
+            track.trackType === 'construction_linked'
+              ? 'צמוד תשומות בנייה'
+              : (track.trackType === 'cpi_linked' || track.trackType === 'variable_5_linked' || track.isLinked)
+              ? 'צמוד מדד'
+              : 'לא צמוד';
+          const monthsVal = Number(track.months) || ((Number(track.years) || 25) * 12);
+          const yearsVal = Number((monthsVal / 12).toFixed(2));
+          const graceSuffix = track.graceMonths ? ` | גרייס: ${track.graceMonths} חודשים` : '';
+
           calcsExport.push({
             'מודול': 'מסלול הלוואה / משכנתא',
             'שיוך משתמש': 'כללי',
             'שם שדה / מסלול': track.name || 'מסלול',
-            'ערך': track.amount || 0,
-            'ריבית (%)': track.interest !== undefined ? track.interest : 5.0,
-            'תקופה (שנים)': track.years || 25,
-            'לוח סילוקין': track.scheduleType === 'equal_principal' ? 'קרן שווה' : 'שפיצר',
-            'הערות': track.isLinked ? 'צמוד מדד' : 'לא צמוד'
+            'ערך': track.amount ?? 0,
+            'ריבית (%)': track.interest !== undefined && track.interest !== '' ? track.interest : 5.0,
+            'תקופה (שנים)': yearsVal,
+            'לוח סילוקין': scheduleLabel,
+            'הערות': `${linkageLabel} | חודשים: ${monthsVal}${graceSuffix}`
           });
         });
 
@@ -301,18 +356,18 @@ export default function DataExport({
           const uMember = users.find(u => (u.uid || u.id) === uKey);
           const uLabel = uMember ? `${uMember.displayName || uMember.name} (${uKey})` : uKey;
 
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'הון התחלתי (₪)', 'ערך': fData.initialCapital || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'הפקדה חודשית (₪)', 'ערך': fData.monthlyDeposit || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'משיכה חודשית רצויה נטו (₪)', 'ערך': fData.desiredNetMonthlyWithdrawal || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'תשואה שנתית בצבירה (%)', 'ערך': fData.accumulationReturn || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'תשואה שנתית בפרישה (%)', 'ערך': fData.retirementReturn || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'מס רווחי הון (%)', 'ערך': fData.capitalGainsTax || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'אינפלציה שנתית (%)', 'ערך': fData.annualInflation || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גיל נוכחי', 'ערך': fData.currentAge || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שנים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'דמי ניהול שנתיים מתיק (%)', 'ערך': fData.annualManagementFee || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גידול שנתי בהפקדות (%)', 'ערך': fData.annualDepositGrowth || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'סכום חד פעמי עתידי (₪)', 'ערך': fData.lumpSumAmount || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
-          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'שנים עד לקבלת סכום חד פעמי', 'ערך': fData.lumpSumYears || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שנים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'הון התחלתי (₪)', 'ערך': strValPreserveZero(fData.initialCapital), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'הפקדה חודשית (₪)', 'ערך': strValPreserveZero(fData.monthlyDeposit), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'משיכה חודשית רצויה נטו (₪)', 'ערך': strValPreserveZero(fData.desiredNetMonthlyWithdrawal), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'תשואה שנתית בצבירה (%)', 'ערך': strValPreserveZero(fData.accumulationReturn), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'תשואה שנתית בפרישה (%)', 'ערך': strValPreserveZero(fData.retirementReturn), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'מס רווחי הון (%)', 'ערך': strValPreserveZero(fData.capitalGainsTax), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'אינפלציה שנתית (%)', 'ערך': strValPreserveZero(fData.annualInflation), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גיל נוכחי', 'ערך': strValPreserveZero(fData.currentAge), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שנים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'דמי ניהול שנתיים מתיק (%)', 'ערך': strValPreserveZero(fData.annualManagementFee), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גידול שנתי בהפקדות (%)', 'ערך': strValPreserveZero(fData.annualDepositGrowth), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'סכום חד פעמי עתידי (₪)', 'ערך': strValPreserveZero(fData.lumpSumAmount), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
+          calcsExport.push({ 'מודול': 'עצמאות כלכלית (FIRE)', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'שנים עד לקבלת סכום חד פעמי', 'ערך': strValPreserveZero(fData.lumpSumYears), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שנים' });
         });
 
         // Pension simulator params across all users
@@ -324,18 +379,18 @@ export default function DataExport({
           const uMember = users.find(u => (u.uid || u.id) === uKey);
           const uLabel = uMember ? `${uMember.displayName || uMember.name} (${uKey})` : uKey;
 
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'צבירה נוכחית (₪)', 'ערך': pData.balance || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'הפקדה חודשית (₪)', 'ערך': pData.monthlyDeposit || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גיל נוכחי', 'ערך': pData.currentAge || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שנים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גיל פרישה', 'ערך': pData.retireAge || pData.retirementAge || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שנים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'משכורת חודשית (₪)', 'ערך': pData.salary || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'מסלול השקעה', 'ערך': pData.trackId || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'קוד מסלול' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'תשואה שנתית צפויה (%)', 'ערך': pData.customReturnRate || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'דמי ניהול מהפקדה (%)', 'ערך': pData.managementFeeDeposit || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'דמי ניהול מצבירה (%)', 'ערך': pData.managementFeeBalance || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'אינפלציה שנתית (%)', 'ערך': pData.annualInflationRate || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גידול שנתי בהפקדות (%)', 'ערך': pData.annualDepositGrowth || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
-          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'מקדם קצבה', 'ערך': pData.annuityFactor || '', 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'מקדם המרה לקצבה' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'צבירה נוכחית (₪)', 'ערך': strValPreserveZero(pData.balance), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'הפקדה חודשית (₪)', 'ערך': strValPreserveZero(pData.monthlyDeposit), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גיל נוכחי', 'ערך': strValPreserveZero(pData.currentAge), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שנים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גיל פרישה', 'ערך': strValPreserveZero(pData.retireAge ?? pData.retirementAge), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'שנים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'משכורת חודשית (₪)', 'ערך': strValPreserveZero(pData.salary), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'בשקלים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'מסלול השקעה', 'ערך': strValPreserveZero(pData.trackId), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'קוד מסלול' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'תשואה שנתית צפויה (%)', 'ערך': strValPreserveZero(pData.customReturnRate), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'דמי ניהול מהפקדה (%)', 'ערך': strValPreserveZero(pData.managementFeeDeposit), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'דמי ניהול מצבירה (%)', 'ערך': strValPreserveZero(pData.managementFeeBalance), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'אינפלציה שנתית (%)', 'ערך': strValPreserveZero(pData.annualInflationRate), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'גידול שנתי בהפקדות (%)', 'ערך': strValPreserveZero(pData.annualDepositGrowth), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'באחוזים' });
+          calcsExport.push({ 'מודול': 'סימולטור פנסיוני', 'שיוך משתמש': uLabel, 'שם שדה / מסלול': 'מקדם קצבה', 'ערך': strValPreserveZero(pData.annuityFactor), 'ריבית (%)': '', 'תקופה (שנים)': '', 'לוח סילוקין': '', 'הערות': 'מקדם המרה לקצבה' });
         });
       }
 
@@ -501,7 +556,7 @@ export default function DataExport({
       reader.onload = (evt) => {
         try {
           const data = evt.target.result;
-          const workbook = XLSX.read(data, { type: 'binary' });
+          const workbook = XLSX.read(data, { type: 'array', codepage: 65001 });
 
           // Find sheets by name
           const accountsSheetName = workbook.SheetNames.find(n => 
@@ -518,18 +573,21 @@ export default function DataExport({
           );
 
           let accData = [];
-          let budData = [];
+          let budData = null;
           let calcsDataRaw = null;
           let tasksDataRaw = null;
 
           if (accountsSheetName) {
             accData = XLSX.utils.sheet_to_json(workbook.Sheets[accountsSheetName]);
-          } else if (workbook.SheetNames.length > 0) {
+          } else if (!budgetSheetName && !calcsSheetName && !tasksSheetName && workbook.SheetNames.length > 0) {
             accData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
           }
 
           if (budgetSheetName) {
-            budData = XLSX.utils.sheet_to_json(workbook.Sheets[budgetSheetName]);
+            const parsedBud = XLSX.utils.sheet_to_json(workbook.Sheets[budgetSheetName]);
+            if (parsedBud.length > 0) {
+              budData = parsedBud;
+            }
           }
 
           if (calcsSheetName) {
@@ -556,7 +614,7 @@ export default function DataExport({
           setStatusMsg('שגיאה בקריאת הקובץ. ודא שהקובץ תקין ובפורמט Excel נתמך.');
         }
       };
-      reader.readAsBinaryString(file);
+      reader.readAsArrayBuffer(file);
     }
 
     e.target.value = '';
@@ -590,11 +648,7 @@ export default function DataExport({
       }
 
       if (mod.includes('משכנתא') || mod.includes('הלווא')) {
-        if (field.includes('שווי נכס')) result.mortgage.propertyValue = String(val || '');
-        else if (field.includes('הכנסה')) result.mortgage.monthlyIncome = String(val || '');
-        else if (field.includes('אינפלציה') || field.includes('צרכן')) result.mortgage.expectedInflation = String(val || '');
-        else if (field.includes('מדד תשומות') || field.includes('בנייה')) result.mortgage.constructionInflation = String(val || '');
-        else if (mod.includes('מסלול')) {
+        if (mod.includes('מסלול')) {
           // If notes contain JSON, try parsing (backward compatibility)
           let parsedTrack = null;
           try {
@@ -606,39 +660,70 @@ export default function DataExport({
           if (parsedTrack && typeof parsedTrack === 'object') {
             result.mortgage.tracks.push(parsedTrack);
           } else {
-            const interest = parseFloat(row['ריבית (%)']) || 5.0;
-            const years = parseInt(row['תקופה (שנים)']) || 25;
+            const rawInterest = row['ריבית (%)'];
+            const interest = rawInterest !== undefined && rawInterest !== '' ? parseNumericCell(rawInterest, 5.0) : 5.0;
+            const years = parseNumericCell(row['תקופה (שנים)'], 25) || 25;
+            const monthsMatch = notes.match(/חודשים:\s*(\d+)/);
+            const months = monthsMatch ? parseInt(monthsMatch[1], 10) : Math.round(years * 12);
+            const graceMatch = notes.match(/גרייס:\s*(\d+)/);
+            const graceMonths = graceMatch ? parseInt(graceMatch[1], 10) : 0;
+
             const scheduleRaw = String(row['לוח סילוקין'] || '').trim();
-            const scheduleType = scheduleRaw.includes('קרן שווה') ? 'equal_principal' : 'spitzer';
-            const isLinked = notes.includes('צמוד מדד') || notes.includes('צמוד') || notes === 'true';
+            const scheduleType = scheduleRaw.includes('קרן שווה')
+              ? 'equal_capital'
+              : scheduleRaw.includes('גרייס')
+              ? 'grace_partial'
+              : scheduleRaw.includes('בלון')
+              ? 'balloon'
+              : 'spitzer';
+
+            const isUnlinkedExplicit = notes.includes('לא צמוד');
+            const isConstructionLinked = !isUnlinkedExplicit && notes.includes('תשומות');
+            const isCpiLinked = !isUnlinkedExplicit && !isConstructionLinked && (notes.includes('צמוד מדד') || notes.includes('צמוד') || notes === 'true');
+            const trackType = isConstructionLinked
+              ? 'construction_linked'
+              : isCpiLinked
+              ? 'cpi_linked'
+              : 'unlinked';
 
             result.mortgage.tracks.push({
-              id: 'track_' + Date.now() + Math.random().toString(36).substr(2, 6),
+              id: 'track_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
               name: field,
-              amount: parseFloat(val) || 0,
+              amount: parseNumericCell(val, 0),
               interest,
               years,
+              months,
+              graceMonths,
               scheduleType,
-              isLinked
+              trackType,
+              isLinked: isCpiLinked || isConstructionLinked
             });
           }
+        } else if (field.includes('שווי נכס')) {
+          result.mortgage.propertyValue = strValPreserveZero(val);
+        } else if (field.includes('הכנסה')) {
+          result.mortgage.monthlyIncome = strValPreserveZero(val);
+        } else if (field.includes('אינפלציה') || field.includes('צרכן')) {
+          result.mortgage.expectedInflation = strValPreserveZero(val);
+        } else if (field.includes('מדד תשומות') || field.includes('בנייה')) {
+          result.mortgage.constructionInflation = strValPreserveZero(val);
         }
       } else if (mod.includes('עצמאות כלכלית') || mod.includes('FIRE')) {
         if (!result.fire[uKey]) result.fire[uKey] = {};
         const f = result.fire[uKey];
 
-        if (field.includes('הון התחלתי')) f.initialCapital = String(val || '');
-        else if (field.includes('הפקדה חודשית')) f.monthlyDeposit = String(val || '');
-        else if (field.includes('משיכה')) f.desiredNetMonthlyWithdrawal = String(val || '');
-        else if (field.includes('תשואה שנתית בצבירה')) f.accumulationReturn = String(val || '');
-        else if (field.includes('תשואה שנתית בפרישה')) f.retirementReturn = String(val || '');
-        else if (field.includes('מס רווחי הון')) f.capitalGainsTax = String(val || '');
-        else if (field.includes('אינפלציה')) f.annualInflation = String(val || '');
-        else if (field.includes('גיל')) f.currentAge = String(val || '');
-        else if (field.includes('דמי ניהול')) f.annualManagementFee = String(val || '');
-        else if (field.includes('גידול')) f.annualDepositGrowth = String(val || '');
-        else if (field.includes('חד פעמי')) f.lumpSumAmount = String(val || '');
-        else if (field.includes('שנים עד')) f.lumpSumYears = String(val || '');
+        if (field.includes('הון התחלתי')) f.initialCapital = strValPreserveZero(val);
+        else if (field.includes('הפקדה חודשית')) f.monthlyDeposit = strValPreserveZero(val);
+        else if (field.includes('משיכה')) f.desiredNetMonthlyWithdrawal = strValPreserveZero(val);
+        else if (field.includes('תשואה שנתית בצבירה')) f.accumulationReturn = strValPreserveZero(val);
+        else if (field.includes('תשואה שנתית בפרישה')) f.retirementReturn = strValPreserveZero(val);
+        else if (field.includes('מס רווחי הון')) f.capitalGainsTax = strValPreserveZero(val);
+        else if (field.includes('אינפלציה')) f.annualInflation = strValPreserveZero(val);
+        else if (field.includes('גיל')) f.currentAge = strValPreserveZero(val);
+        else if (field.includes('דמי ניהול')) f.annualManagementFee = strValPreserveZero(val);
+        else if (field.includes('גידול')) f.annualDepositGrowth = strValPreserveZero(val);
+        else if (field.includes('שנים עד')) f.lumpSumYears = strValPreserveZero(val);
+        else if (field.includes('חד פעמי')) f.lumpSumAmount = strValPreserveZero(val);
       } else if (mod.includes('פנסיוני') || mod.includes('פנסיה')) {
         if (!result.pension[uKey]) result.pension[uKey] = {};
         const p = result.pension[uKey];
@@ -651,18 +736,18 @@ export default function DataExport({
             // ignore
           }
         } else {
-          if (field.includes('צבירה נוכחית')) p.balance = String(val || '');
-          else if (field.includes('הפקדה חודשית')) p.monthlyDeposit = String(val || '');
-          else if (field.includes('גיל נוכחי')) p.currentAge = String(val || '');
-          else if (field.includes('גיל פרישה')) { p.retireAge = String(val || ''); p.retirementAge = String(val || ''); }
-          else if (field.includes('משכורת')) p.salary = String(val || '');
-          else if (field.includes('מסלול')) p.trackId = String(val || '');
-          else if (field.includes('תשואה')) p.customReturnRate = String(val || '');
-          else if (field.includes('דמי ניהול מהפקדה')) p.managementFeeDeposit = String(val || '');
-          else if (field.includes('דמי ניהול מצבירה')) p.managementFeeBalance = String(val || '');
-          else if (field.includes('אינפלציה')) p.annualInflationRate = String(val || '');
-          else if (field.includes('גידול')) p.annualDepositGrowth = String(val || '');
-          else if (field.includes('מקדם')) p.annuityFactor = String(val || '');
+          if (field.includes('צבירה נוכחית')) p.balance = strValPreserveZero(val);
+          else if (field.includes('הפקדה חודשית')) p.monthlyDeposit = strValPreserveZero(val);
+          else if (field.includes('גיל נוכחי')) p.currentAge = strValPreserveZero(val);
+          else if (field.includes('גיל פרישה')) { p.retireAge = strValPreserveZero(val); p.retirementAge = strValPreserveZero(val); }
+          else if (field.includes('משכורת')) p.salary = strValPreserveZero(val);
+          else if (field.includes('מסלול')) p.trackId = strValPreserveZero(val);
+          else if (field.includes('תשואה')) p.customReturnRate = strValPreserveZero(val);
+          else if (field.includes('דמי ניהול מהפקדה')) p.managementFeeDeposit = strValPreserveZero(val);
+          else if (field.includes('דמי ניהול מצבירה')) p.managementFeeBalance = strValPreserveZero(val);
+          else if (field.includes('אינפלציה')) p.annualInflationRate = strValPreserveZero(val);
+          else if (field.includes('גידול')) p.annualDepositGrowth = strValPreserveZero(val);
+          else if (field.includes('מקדם')) p.annuityFactor = strValPreserveZero(val);
         }
       }
     });
@@ -704,7 +789,8 @@ export default function DataExport({
       const monthSet = new Set();
       rawAccounts.forEach(row => {
         Object.keys(row).forEach(k => {
-          if (/^\d{2}\/\d{4}$/.test(k)) monthSet.add(k);
+          const normalized = normalizeMonthHeader(k);
+          if (normalized) monthSet.add(normalized);
         });
       });
       newMonths = sortMonths(Array.from(monthSet));
@@ -832,6 +918,21 @@ export default function DataExport({
       const validUids = new Set(users.map(u => u.uid || u.id));
       const defaultAdminUid = users[0]?.uid || users[0]?.id || (authUser?.uid || 'u1');
 
+      // Helper to resolve any user key/display name to a valid room member UID
+      const resolveMemberUid = (rawKey, fallback = defaultAdminUid) => {
+        if (!rawKey) return fallback;
+        const trimmed = String(rawKey).trim();
+        if (resolvedUserMapping[trimmed] && validUids.has(resolvedUserMapping[trimmed])) {
+          return resolvedUserMapping[trimmed];
+        }
+        if (validUids.has(trimmed)) return trimmed;
+        const matched = users.find(u => {
+          const uName = (u.displayName || u.name || '').trim().toLowerCase();
+          return uName && uName === trimmed.toLowerCase();
+        });
+        return matched ? (matched.uid || matched.id) : fallback;
+      };
+
       // 1. Transform Accounts (preserve exact IDs, orders, balances, flaggedMonths)
       const newAccounts = (rawAccounts || []).map((row, idx) => {
         const rawOwner = extractRawOwner(row);
@@ -841,10 +942,18 @@ export default function DataExport({
           resolvedUid = defaultAdminUid;
         }
 
+        // Build normalized month lookup map for this row
+        const normalizedRowMonths = {};
+        Object.keys(row).forEach(k => {
+          const normM = normalizeMonthHeader(k);
+          if (normM) normalizedRowMonths[normM] = row[k];
+        });
+
         const balances = {};
         if (newMonths && newMonths.length > 0) {
           newMonths.forEach(m => {
-            balances[m] = parseFloat(row[m]) || 0;
+            const rawCell = row[m] !== undefined ? row[m] : normalizedRowMonths[m];
+            balances[m] = parseNumericCell(rawCell, 0);
           });
         } else if (row.balances) {
           Object.assign(balances, row.balances);
@@ -867,11 +976,13 @@ export default function DataExport({
         }
 
         const originalId = row['מזהה חשבון'] || row.id;
+        const rawCategory = String(row['סוג החשבון'] || row.category || '').trim();
+        const resolvedCategory = hebToCat[rawCategory] || (['short', 'medium', 'long', 'liability'].includes(rawCategory) ? rawCategory : 'short');
 
         return {
-          id: originalId || ('acc_' + Date.now() + Math.random().toString(36).substr(2, 9)),
-          name: row['שם החשבון'] || row['Name'] || row.name || 'חשבון מיובא',
-          category: hebToCat[row['סוג החשבון']] || row['סוג החשבון'] || row.category || 'short',
+          id: originalId || ('acc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9)),
+          name: String(row['שם החשבון'] || row['Name'] || row.name || 'חשבון מיובא').trim(),
+          category: resolvedCategory,
           currency: normalizeCurrencyCode(row['מטבע'] || row['Currency'] || row.currency),
           ownerId: resolvedUid,
           order: isNaN(explicitOrder) ? idx : explicitOrder,
@@ -880,32 +991,36 @@ export default function DataExport({
         };
       });
 
-      // 2. Transform Budget (preserve item IDs, categories, amounts)
+      // 2. Transform Budget (preserve item IDs, categories, amounts; never wipe existing budget on empty sheet)
       let formattedBudget = null;
       let budgetItemsCount = 0;
       if (rawBudget) {
-        if (Array.isArray(rawBudget)) {
+        if (Array.isArray(rawBudget) && rawBudget.length > 0) {
           formattedBudget = { incomes: [], fixedExpenses: [], variableExpenses: [], savings: [] };
           rawBudget.forEach(row => {
-            const bCat = hebToBudget[row['קטגוריה']] || hebToBudget[row['סוג החשבון']] || row['קטגוריה'] || row['סוג החשבון'];
+            const rawCat = String(row['קטגוריה'] || row['סוג החשבון'] || '').trim();
+            const bCat = hebToBudget[rawCat] || rawCat;
             if (bCat && formattedBudget[bCat]) {
               formattedBudget[bCat].push({
-                id: row['מזהה סעיף'] || row.id || ('item_' + Date.now() + Math.random().toString(36).substr(2, 9)),
-                name: row['שם הסעיף'] || row['שם החשבון'] || row['Name'] || row.name || 'סעיף תקציב',
+                id: row['מזהה סעיף'] || row.id || ('item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9)),
+                name: String(row['שם הסעיף'] || row['שם החשבון'] || row['Name'] || row.name || 'סעיף תקציב').trim(),
                 currency: normalizeCurrencyCode(row['מטבע'] || row['Currency'] || row.currency || 'ILS'),
-                amount: parseFloat(row['סכום'] || row['סכום (₪)'] || row['Amount'] || row.amount) || 0
+                amount: parseNumericCell(row['סכום'] ?? row['סכום (₪)'] ?? row['Amount'] ?? row.amount, 0)
               });
               budgetItemsCount++;
             }
           });
-        } else if (typeof rawBudget === 'object') {
+          if (budgetItemsCount === 0) {
+            formattedBudget = null;
+          }
+        } else if (!Array.isArray(rawBudget) && typeof rawBudget === 'object') {
           formattedBudget = { incomes: [], fixedExpenses: [], variableExpenses: [], savings: [] };
           ['incomes', 'fixedExpenses', 'variableExpenses', 'savings'].forEach(cat => {
             if (Array.isArray(rawBudget[cat])) {
               formattedBudget[cat] = rawBudget[cat].map(item => ({
                 ...item,
                 currency: normalizeCurrencyCode(item.currency || 'ILS'),
-                amount: parseFloat(item.amount) || 0
+                amount: parseNumericCell(item.amount, 0)
               }));
             }
           });
@@ -913,23 +1028,45 @@ export default function DataExport({
         }
       }
 
-      // 3. Transform Calculators
-      let finalCalculators = rawCalculators || null;
+      // 3. Transform Calculators & remap member UIDs for fire/pension
+      let finalCalculators = null;
+      if (rawCalculators) {
+        const remapPerUserMap = (mapObj) => {
+          if (!mapObj || typeof mapObj !== 'object') return {};
+          const remapped = {};
+          Object.entries(mapObj).forEach(([k, v]) => {
+            const mappedUid = resolveMemberUid(k, k);
+            remapped[mappedUid] = v;
+          });
+          return remapped;
+        };
+        finalCalculators = {
+          ...rawCalculators,
+          fire: remapPerUserMap(rawCalculators.fire),
+          pension: remapPerUserMap(rawCalculators.pension)
+        };
+      }
 
-      // 4. Transform Tasks
+      // 4. Transform Tasks & remap assignedTo UIDs
       let finalTasks = rawTasks || null;
       if (finalTasks && Array.isArray(finalTasks)) {
-        finalTasks = finalTasks.map((t, idx) => ({
-          id: t.id || t['מזהה ייחודי'] || t['מזהה'] || ('task_imp_' + Date.now() + '_' + idx),
-          title: t.title || t['כותרת המשימה'] || 'משימה',
-          description: t.description || t['תיאור המשימה'] || '',
-          priority: t.priority || 'medium',
-          completed: Boolean(t.completed),
-          completedAt: t.completedAt || (t.completed ? new Date().toISOString() : undefined),
-          assignedTo: t.assignedTo || t['שויך אל'] || t['שיוך למשתמש'] || '',
-          targetDate: t.targetDate || t['תאריך יעד'] || '',
-          createdAt: t.createdAt || t['נוצר בתאריך'] || new Date().toISOString()
-        }));
+        finalTasks = finalTasks.map((t, idx) => {
+          const rawAssignee = String(t.assignedTo || t['שויך אל'] || t['שיוך למשתמש'] || '').trim();
+          const mappedAssignee = rawAssignee && rawAssignee !== 'כללי'
+            ? resolveMemberUid(rawAssignee, '')
+            : '';
+          return {
+            id: t.id || t['מזהה ייחודי'] || t['מזהה'] || ('task_imp_' + Date.now() + '_' + idx),
+            title: t.title || t['כותרת המשימה'] || 'משימה',
+            description: t.description || t['תיאור המשימה'] || '',
+            priority: t.priority || 'medium',
+            completed: Boolean(t.completed),
+            completedAt: t.completedAt || (t.completed ? new Date().toISOString() : undefined),
+            assignedTo: mappedAssignee,
+            targetDate: t.targetDate || t['תאריך יעד'] || '',
+            createdAt: t.createdAt || t['נוצר בתאריך'] || new Date().toISOString()
+          };
+        });
       }
 
       // 5. Update local React States
@@ -948,37 +1085,47 @@ export default function DataExport({
       if (finalTasks && setTasks) {
         setTasks(finalTasks);
       }
-      if (rawViewState?.selectedMonth && setSelectedMonth) {
-        setSelectedMonth(rawViewState.selectedMonth);
+      if (setSelectedMonth) {
+        if (rawViewState?.selectedMonth) {
+          setSelectedMonth(rawViewState.selectedMonth);
+        } else if (newMonths && newMonths.length > 0 && (!selectedMonth || !newMonths.includes(selectedMonth))) {
+          setSelectedMonth(newMonths[newMonths.length - 1]);
+        }
       }
       if (setSelectedPersonalUserId && authUser) {
         setSelectedPersonalUserId(authUser.uid);
       }
 
-      // 6. Transparent Cloud Sync
+      // 6. Safe Cloud Sync: delete ONLY stale account IDs BEFORE writing restored accounts
+      const syncOpts = { throwOnError: true };
+      if (newAccounts.length > 0 && deleteAccountFromCloud && accounts.length > 0) {
+        const incomingIds = new Set(newAccounts.map(a => a.id));
+        const staleAccounts = accounts.filter(acc => !incomingIds.has(acc.id));
+        if (staleAccounts.length > 0) {
+          await Promise.all(staleAccounts.map(acc => deleteAccountFromCloud(acc.id, syncOpts)));
+        }
+      }
+
       const syncPromises = [];
 
       if (newMonths && newMonths.length > 0 && syncMonthsToCloud) {
-        syncPromises.push(syncMonthsToCloud(newMonths));
+        syncPromises.push(syncMonthsToCloud(newMonths, syncOpts));
       }
 
       if (newAccounts.length > 0 && syncAccountToCloud) {
-        if (deleteAccountFromCloud && accounts.length > 0) {
-          syncPromises.push(...accounts.map(acc => deleteAccountFromCloud(acc.id)));
-        }
-        syncPromises.push(...newAccounts.map(acc => syncAccountToCloud(acc)));
+        syncPromises.push(...newAccounts.map(acc => syncAccountToCloud(acc, syncOpts)));
       }
 
       if (formattedBudget && syncBudgetToCloud) {
-        syncPromises.push(syncBudgetToCloud(formattedBudget));
+        syncPromises.push(syncBudgetToCloud(formattedBudget, syncOpts));
       }
 
       if (finalCalculators && syncCalculatorsToCloud) {
-        syncPromises.push(syncCalculatorsToCloud(finalCalculators));
+        syncPromises.push(syncCalculatorsToCloud(finalCalculators, syncOpts));
       }
 
       if (finalTasks && syncTasksToCloud) {
-        syncPromises.push(syncTasksToCloud(finalTasks));
+        syncPromises.push(syncTasksToCloud(finalTasks, syncOpts));
       }
 
       await Promise.all(syncPromises);
