@@ -27,13 +27,6 @@ import { usePrivacy } from '../../context/PrivacyContext';
 import FinancialTaskList from '../tasks/FinancialTaskList';
 import { DEFAULT_TASKS } from '../../constants/initialData';
 
-const QUICK_PROMPTS = [
-  'איפה אפשר לחסוך בתקציב החודשי?',
-  'האם קרן החירום שלי מספיקה?',
-  'בדיקת פיזור נכסים ורמת נזילות',
-  'איך להגדיל את שיעור החיסכון?'
-];
-
 /**
  * Extracts clean bullet/numbered action items from the "צעדים אופרטיביים" section
  * of a Markdown AI report (falls back to last bullet list if heading varies).
@@ -713,21 +706,6 @@ ${snapshot}`;
                   </div>
                 </div>
               )}
-            </div>
-
-            {/* Quick-start Hebrew Prompt Chips */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {QUICK_PROMPTS.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  disabled={isSendingMessage}
-                  onClick={() => handleSendMessage(q)}
-                  className="text-[11px] font-bold bg-[#FAF7F2] hover:bg-[#E8F5E9] text-stone-700 hover:text-[#2E7D32] border border-[#DDD6CA] hover:border-[#C8E6C9] px-2.5 py-1.5 rounded-xl transition cursor-pointer disabled:opacity-50"
-                >
-                  {q}
-                </button>
-              ))}
             </div>
 
             <div className="flex gap-2">
