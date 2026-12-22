@@ -63,7 +63,6 @@ export default function DataExport({
   tasks = [],
   setTasks,
   syncTasksToCloud,
-  goals = [],
   roomStats = {},
   budgetTotals = {},
   roomCurrency = 'ILS',
@@ -84,6 +83,7 @@ export default function DataExport({
   const [userMapping, setUserMapping] = useState({});
   const [isProcessingImport, setIsProcessingImport] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [showMonthlyReport, setShowMonthlyReport] = useState(false);
 
   // Category dictionaries (Hebrew <-> English)
   const catToHeb = { 
@@ -1172,10 +1172,8 @@ export default function DataExport({
   const activeReportMonth =
     selectedMonth || (monthsList && monthsList.length > 0 ? monthsList[monthsList.length - 1] : '');
 
-  const handlePrintReport = () => {
-    if (typeof window !== 'undefined' && typeof window.print === 'function') {
-      window.print();
-    }
+  const handleOpenMonthlyReport = () => {
+    setShowMonthlyReport(true);
   };
 
   return (
@@ -1184,7 +1182,7 @@ export default function DataExport({
         <div>
           <h2 className="text-xl font-black text-stone-900 dark:text-stone-100">ייצוא, גיבוי וייבוא נתונים</h2>
           <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
-            הנתונים שלכם מוצפנים ומסונכרנים בענן בזמן אמת. תוכלו להוריד קובץ גיבוי מלא של המערכת ב-Excel, להפיק דוח חודשי מעוצב ל-PDF, או לייבא קובץ נתונים לשחזור מלא.
+            הנתונים שלכם מוצפנים ומסונכרנים בענן בזמן אמת. תוכלו להוריד קובץ גיבוי מלא של המערכת ב-Excel, להפיק דוח חודשי מעוצב ל-PDF או לשיתוף, או לייבא קובץ נתונים לשחזור מלא.
           </p>
         </div>
 
@@ -1211,7 +1209,7 @@ export default function DataExport({
                 דוח מנהלים חודשי להדפסה / PDF
               </h3>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                דוח נקי בעברית הכולל הון נקי, תקציב, יעדים פיננסיים ופירוט חשבונות לחודש {activeReportMonth || 'הנוכחי'}
+                דוח נקי בעברית הכולל הון נקי, תקציב ופירוט חשבונות לחודש {activeReportMonth || 'הנוכחי'}
               </p>
             </div>
           </div>
@@ -1224,14 +1222,14 @@ export default function DataExport({
 
           <button
             type="button"
-            onClick={handlePrintReport}
+            onClick={handleOpenMonthlyReport}
             className="w-full py-3.5 px-4 bg-[#2E7D32] hover:bg-[#1B5E20] text-white font-bold text-xs sm:text-sm rounded-xl shadow-xs transition cursor-pointer flex items-center justify-center gap-2"
           >
             <Printer className="w-4 h-4 shrink-0" />
-            <span>הדפס / שמור דוח חודשי כ-PDF</span>
+            <span>הפק / צפה בדוח חודשי (PDF / שיתוף)</span>
           </button>
           <p className="text-[11px] text-stone-500 dark:text-stone-400 text-center">
-            ייפתח חלון ההדפסה של המכשיר — ניתן לבחור &quot;שמור כ-PDF&quot; לשמירה או שיתוף
+            נפתח בתצוגה נקייה עם אפשרויות להדפסה כ-PDF, שמירה/שיתוף בנייד והעתקת סיכום
           </p>
         </div>
 
@@ -1451,15 +1449,16 @@ export default function DataExport({
         )}
       </div>
 
-      {/* Print-Only Executive Monthly PDF Report */}
+      {/* Interactive & Printable Executive Monthly Report Modal */}
       <MonthlyPrintReport
+        isOpen={showMonthlyReport}
+        onClose={() => setShowMonthlyReport(false)}
         roomName={roomName || currentRoom?.name || 'החדר הפיננסי'}
         selectedMonth={activeReportMonth}
         roomStats={roomStats}
         budgetTotals={budgetTotals}
         accounts={accounts}
         users={users}
-        goals={goals}
         roomCurrency={roomCurrency}
         rates={rates}
         isPrivacyMode={isPrivacyMode}

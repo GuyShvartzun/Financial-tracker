@@ -115,8 +115,6 @@ function AppInner({
     setCalculatorsData,
     tasks,
     setTasks,
-    goals,
-    handleUpdateGoals,
     isCloudSynced,
     syncAccountToCloud,
     deleteAccountFromCloud,
@@ -392,7 +390,6 @@ function AppInner({
     setSelectedMonth,
     calculatorsData,
     tasks,
-    goals,
     roomStats,
     personalStats,
     budgetTotals,
@@ -403,7 +400,7 @@ function AppInner({
     roomCurrency,
     exchangeRates
   }), [
-    accounts, budget, monthsList, selectedMonth, calculatorsData, tasks, goals,
+    accounts, budget, monthsList, selectedMonth, calculatorsData, tasks,
     roomStats, personalStats, budgetTotals, roomMembers, isSingleMember,
     isCloudSynced, authUser, roomCurrency, exchangeRates
   ]);
@@ -519,8 +516,6 @@ function AppInner({
                   activeUserId={authUser?.uid}
                   budget={budget}
                   onUpdateBudget={handleUpdateBudget}
-                  goals={goals}
-                  onUpdateGoals={handleUpdateGoals}
                   roomCurrency={roomCurrency}
                   rates={exchangeRates}
                 />
@@ -613,7 +608,6 @@ function AppInner({
                     tasks={tasks}
                     setTasks={setTasks}
                     syncTasksToCloud={syncTasksToCloud}
-                    goals={goals}
                     roomStats={roomStats}
                     budgetTotals={budgetTotals}
                     roomCurrency={roomCurrency}
