@@ -361,6 +361,49 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
     return missing;
   }, [tracks, safeData.expectedInflation, safeData.constructionInflation]);
 
+  const [hoveredCashflowIdx, setHoveredCashflowIdx] = useState(null);
+
+  // Interest rate shock stress test (+1% and +2% across all tracks)
+  const shockScenarios = useMemo(() => {
+    if (!tracks.length) return [];
+    const buildShocked = (deltaPct) => {
+      const shockedTracks = tracks.map(t => ({
+        ...t,
+        interest: (parseFloat(t.interest) || 0) + deltaPct
+      }));
+      const summary = calcHouseholdMortgageSummary(shockedTracks, {
+        expectedInflation: safeData.expectedInflation,
+        constructionInflation: safeData.constructionInflation,
+        propertyValue: safeData.propertyValue,
+        monthlyIncome: safeData.monthlyIncome
+      });
+      return {
+        deltaPct,
+        initialMonthly: summary.totalInitialMonthly,
+        peakMonthly: summary.totalPeakMonthly,
+        deltaMonthly: summary.totalInitialMonthly - aggregateResults.totalInitialMonthly,
+        deltaInterest: summary.totalInterestAndLinkage - aggregateResults.totalInterestAndLinkage
+      };
+    };
+    return [buildShocked(1), buildShocked(2)];
+  }, [tracks, safeData.expectedInflation, safeData.constructionInflation, safeData.propertyValue, safeData.monthlyIncome, aggregateResults.totalInitialMonthly, aggregateResults.totalInterestAndLinkage]);
+
+  // Sample annual cashflow points (month 1, 12, 24, ...) for clean mobile SVG chart
+  const cashflowChartPoints = useMemo(() => {
+    const raw = aggregateResults.combinedMonthlyCashflow || [];
+    if (raw.length < 2) return [];
+    const pts = [];
+    pts.push({ month: 1, label: 'שנה 1', payment: raw[0] });
+    for (let m = 12; m <= raw.length; m += 12) {
+      pts.push({ month: m, label: `שנה ${Math.round(m / 12)}`, payment: raw[m - 1] });
+    }
+    if (raw.length % 12 !== 0) {
+      const lastYr = (raw.length / 12).toFixed(1);
+      pts.push({ month: raw.length, label: `שנה ${lastYr}`, payment: raw[raw.length - 1] });
+    }
+    return pts;
+  }, [aggregateResults.combinedMonthlyCashflow]);
+
   return (
     <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-4 sm:p-6 rounded-2xl space-y-6 shadow-xs font-sans">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D8] pb-4">
@@ -483,6 +526,16 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
           </div>
         )}
 
+        {/* Peak PTI Warning */}
+        {parseFloat(safeData.monthlyIncome) > 0 && aggregateResults.peakPtiRatio > 40 && !isPrivacyMode && (
+          <div className="bg-[#FFEBEE] border border-[#FFCDD2] p-3 rounded-xl text-xs text-[#C62828] font-bold flex items-start gap-2">
+            <span className="text-base leading-none mt-0.5">🚨</span>
+            <span className="leading-relaxed">
+              אזהרת יחס החזר בשיא: ההחזר הצפוי בחודש השיא (חודש {aggregateResults.peakMonth}) מגיע ל-<strong>{aggregateResults.peakPtiRatio.toFixed(1)}%</strong> מההכנסה הפנויה (מעל 40%). מומלץ לבחון הקטנת חשיפה למדד או פריסה ארוכה יותר.
+            </span>
+          </div>
+        )}
+
         {/* 5 Executive Aggregate Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* 1. Initial Monthly Payment */}
@@ -517,7 +570,9 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
               <div className="text-xl font-black text-[#E65100] privacy-blur">{fmtILS(aggregateResults.totalPeakMonthly, isPrivacyMode)}</div>
             </div>
             <div className="mt-2 pt-2 border-t border-[#E8E2D8]">
-              <span className="text-[10px] text-stone-500">תחת אינפלציה מצטברת</span>
+              <span className="text-[10px] text-stone-500">
+                {aggregateResults.peakMonth > 1 ? `שיא בחודש ${aggregateResults.peakMonth} (תחת הצמדות)` : 'תחת אינפלציה מצטברת'}
+              </span>
             </div>
           </div>
           
@@ -570,6 +625,121 @@ export default function ComprehensiveMortgageAndLoanCalculator({ data = {}, onUp
             </div>
           </div>
         </div>
+
+        {/* Combined Household Cashflow Chart & Rate Shock Test */}
+        {cashflowChartPoints.length > 1 && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* SVG Combined Repayment Curve */}
+            <div className="lg:col-span-2 bg-[#FAF7F2] border border-[#E8E2D8] rounded-2xl p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs sm:text-sm font-bold text-stone-900">תזרים החזר חודשי משולב לאורך חיי ההלוואות</h4>
+                {hoveredCashflowIdx !== null && cashflowChartPoints[hoveredCashflowIdx] && (
+                  <span className="text-[11px] font-black text-[#1976D2] bg-white border border-[#BBDEFB] px-2.5 py-0.5 rounded-full privacy-blur">
+                    {cashflowChartPoints[hoveredCashflowIdx].label}: {fmtILS(cashflowChartPoints[hoveredCashflowIdx].payment, isPrivacyMode)} / חודש
+                  </span>
+                )}
+              </div>
+              {(() => {
+                const W = 540;
+                const H = 155;
+                const padL = 56;
+                const padR = 16;
+                const padT = 14;
+                const padB = 24;
+                const maxVal = Math.max(...cashflowChartPoints.map(p => p.payment), 1) * 1.1;
+                const innerW = W - padL - padR;
+                const innerH = H - padT - padB;
+                const getX = (i) => padL + (i / Math.max(cashflowChartPoints.length - 1, 1)) * innerW;
+                const getY = (v) => padT + innerH - (v / maxVal) * innerH;
+                const linePath = cashflowChartPoints
+                  .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${getX(i).toFixed(1)} ${getY(pt.payment).toFixed(1)}`)
+                  .join(' ');
+                const areaPath = `${linePath} L ${getX(cashflowChartPoints.length - 1).toFixed(1)} ${(padT + innerH).toFixed(1)} L ${getX(0).toFixed(1)} ${(padT + innerH).toFixed(1)} Z`;
+
+                return (
+                  <div className="w-full overflow-x-auto no-scrollbar">
+                    <svg
+                      viewBox={`0 0 ${W} ${H}`}
+                      className="w-full min-w-[320px] h-40 select-none"
+                      onMouseLeave={() => setHoveredCashflowIdx(null)}
+                    >
+                      {[0, 0.5, 1].map((frac, idx) => {
+                        const y = padT + innerH * (1 - frac);
+                        const val = maxVal * frac;
+                        return (
+                          <g key={idx}>
+                            <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="#E8E2D8" strokeDasharray="3,3" />
+                            <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#78716C" className={isPrivacyMode ? 'privacy-blur' : ''}>
+                              {isPrivacyMode ? '•••' : `${Math.round(val).toLocaleString()}₪`}
+                            </text>
+                          </g>
+                        );
+                      })}
+                      <path d={areaPath} fill="#1976D2" fillOpacity="0.12" className={isPrivacyMode ? 'privacy-blur' : ''} />
+                      <path d={linePath} fill="none" stroke="#1976D2" strokeWidth="2.5" strokeLinecap="round" className={isPrivacyMode ? 'privacy-blur' : ''} />
+                      {cashflowChartPoints.map((pt, i) => {
+                        const x = getX(i);
+                        const y = getY(pt.payment);
+                        const showLabel = i === 0 || i === cashflowChartPoints.length - 1 || i % Math.max(1, Math.ceil(cashflowChartPoints.length / 6)) === 0;
+                        return (
+                          <g key={pt.month} onMouseEnter={() => setHoveredCashflowIdx(i)} onClick={() => setHoveredCashflowIdx(i)} className="cursor-pointer">
+                            <rect x={x - 10} y={padT} width={20} height={innerH} fill="transparent" />
+                            <circle
+                              cx={x}
+                              cy={y}
+                              r={hoveredCashflowIdx === i ? 4.5 : 2.5}
+                              fill={hoveredCashflowIdx === i ? '#E65100' : '#1976D2'}
+                              stroke="#FFFFFF"
+                              strokeWidth="1.5"
+                              className={isPrivacyMode ? 'privacy-blur' : ''}
+                            />
+                            {showLabel && (
+                              <text x={x} y={H - 6} textAnchor="middle" fontSize="9" fill="#78716C">
+                                {pt.label}
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* +1% / +2% Interest Rate Shock Stress Test */}
+            <div className="bg-[#FAF7F2] border border-[#E8E2D8] rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+              <div>
+                <h4 className="text-xs sm:text-sm font-bold text-stone-900">מבחן רגישות לעליית ריבית</h4>
+                <p className="text-[11px] text-stone-500 mt-0.5">
+                  השפעת תרחיש קיצון של עליית ריבית רוחבית על ההחזר החודשי ועלות המימון:
+                </p>
+              </div>
+              <div className="space-y-2">
+                {shockScenarios.map(sc => (
+                  <div key={sc.deltaPct} className="bg-white border border-[#E8E2D8] rounded-xl p-3 space-y-1">
+                    <div className="flex items-center justify-between text-xs font-black">
+                      <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                        תרחיש +{sc.deltaPct}% ריבית
+                      </span>
+                      <span className="text-[#C62828] privacy-blur">
+                        +{fmtILS(sc.deltaMonthly, isPrivacyMode)} / חודש
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-stone-600">
+                      <span>החזר התחלתי חדש:</span>
+                      <strong className="text-stone-900 privacy-blur">{fmtILS(sc.initialMonthly, isPrivacyMode)}</strong>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-stone-600">
+                      <span>תוספת ריבית כוללת:</span>
+                      <strong className="text-[#C62828] privacy-blur">+{fmtILS(sc.deltaInterest, isPrivacyMode)}</strong>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Tracks List */}
         <div className="space-y-4">

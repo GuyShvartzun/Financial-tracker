@@ -35,6 +35,7 @@ export default function DataEntryModule({
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
   const [newMonthInput, setNewMonthInput] = useState('');
   const [newMonthError, setNewMonthError] = useState('');
+  const [flagAllOnNewMonth, setFlagAllOnNewMonth] = useState(true);
   const [showAddMonthModal, setShowAddMonthModal] = useState(false);
   const [showDeleteMonthConfirm, setShowDeleteMonthConfirm] = useState(false);
   const [filterOnlyFlagged, setFilterOnlyFlagged] = useState(false);
@@ -123,9 +124,16 @@ export default function DataEntryModule({
     ? safeAccounts.filter(a => a.ownerId === currentUserId)
     : safeAccounts;
 
-  // Flagged accounts count for selected month
+  // Flagged accounts count & Monthly Close progress for selected month
   const flaggedAccountsInMonth = displayedAccounts.filter(a => Boolean(a.flaggedMonths?.[selectedMonth]));
   const flaggedCount = flaggedAccountsInMonth.length;
+  const totalDisplayedCount = displayedAccounts.length;
+  const completedCloseCount = Math.max(0, totalDisplayedCount - flaggedCount);
+  const closeProgressPct = totalDisplayedCount > 0 ? Math.round((completedCloseCount / totalDisplayedCount) * 100) : 100;
+
+  // Previous month for MoM delta comparison
+  const selectedMonthIdx = (monthsList || []).indexOf(selectedMonth);
+  const prevMonth = selectedMonthIdx > 0 ? monthsList[selectedMonthIdx - 1] : null;
 
   // Reset filter if no flagged accounts remain
   useEffect(() => {
@@ -155,7 +163,7 @@ export default function DataEntryModule({
       return;
     }
     setNewMonthError('');
-    onAddNewMonth(val);
+    onAddNewMonth(val, { flagAll: flagAllOnNewMonth });
     setNewMonthInput('');
     setShowAddMonthModal(false);
   };
@@ -340,33 +348,49 @@ export default function DataEntryModule({
         </div>
       )}
 
-      {/* Flagged Accounts Notification Banner & Filter */}
+      {/* Flagged Accounts Notification Banner, Monthly Close Progress & Filter */}
       {flaggedCount > 0 && (
-        <div className="bg-amber-50/90 border border-amber-300 p-3.5 sm:p-4 rounded-2xl shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs animate-pulse-subtle">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-xl shrink-0">🚩</span>
-            <div>
-              <span className="font-black text-amber-950 block text-xs sm:text-sm">
-                ישנם {flaggedCount} חשבונות המסומנים כדורשים עדכון יתרה לחודש {selectedMonth}
-              </span>
-              <span className="text-amber-800 text-[11px]">
-                חשבונות אלו סומנו כבעלי ערך זמני או קודם הדורש עדכון. לחץ על הדגלון לצד הסכום להסרת הסימון לאחר עדכון היתרה.
-              </span>
+        <div className="bg-amber-50/90 border border-amber-300 p-3.5 sm:p-4 rounded-2xl shadow-xs space-y-3 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-xl shrink-0">🚩</span>
+              <div>
+                <span className="font-black text-amber-950 block text-xs sm:text-sm">
+                  ישנם {flaggedCount} חשבונות המסומנים כדורשים עדכון יתרה לחודש {selectedMonth} ({completedCloseCount}/{totalDisplayedCount} הושלמו)
+                </span>
+                <span className="text-amber-800 text-[11px]">
+                  חשבונות אלו סומנו כדורשים אימות יתרה. עדכן יתרה או לחץ "אשר ללא שינוי" להסרת הדגלון.
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setFilterOnlyFlagged(prev => !prev)}
+                className={`px-3 py-1.5 rounded-xl font-bold transition text-xs cursor-pointer border ${
+                  filterOnlyFlagged
+                    ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
+                    : 'bg-white hover:bg-amber-100/60 text-amber-900 border-amber-300'
+                }`}
+              >
+                {filterOnlyFlagged ? 'הצג את כל החשבונות' : `סנן רק חשבונות עם דגל (${flaggedCount})`}
+              </button>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setFilterOnlyFlagged(prev => !prev)}
-              className={`px-3 py-1.5 rounded-xl font-bold transition text-xs cursor-pointer border ${
-                filterOnlyFlagged
-                  ? 'bg-amber-600 text-white border-amber-700 shadow-xs'
-                  : 'bg-white hover:bg-amber-100/60 text-amber-900 border-amber-300'
-              }`}
-            >
-              {filterOnlyFlagged ? 'הצג את כל החשבונות' : `סנן רק חשבונות עם דגל (${flaggedCount})`}
-            </button>
-          </div>
+          {totalDisplayedCount > 0 && (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-bold text-amber-900">
+                <span>התקדמות סגירת חודש</span>
+                <span>{closeProgressPct}%</span>
+              </div>
+              <div className="w-full h-2 bg-amber-200/70 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#2E7D32] rounded-full transition-all duration-300"
+                  style={{ width: `${closeProgressPct}%` }}
+                />
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -643,6 +667,35 @@ export default function DataEntryModule({
                               </span>
                             </div>
                           )}
+                          {prevMonth && acc.balances?.[prevMonth] !== undefined && (() => {
+                            const curVal = parseFloat(acc.balances?.[selectedMonth]) || 0;
+                            const prevVal = parseFloat(acc.balances?.[prevMonth]) || 0;
+                            const delta = curVal - prevVal;
+                            const accCur = normalizeCurrencyCode(acc.currency);
+                            return (
+                              <div className="mt-1 text-[10px] text-stone-500 flex items-center justify-between gap-1">
+                                <span>קודם ({prevMonth}):</span>
+                                <span className={`font-bold privacy-blur ${
+                                  delta === 0 ? 'text-stone-500' : (isLiabilityGroup ? delta < 0 : delta > 0) ? 'text-[#2E7D32]' : 'text-[#C62828]'
+                                }`}>
+                                  {isPrivacyMode
+                                    ? '••••'
+                                    : delta === 0
+                                    ? 'ללא שינוי'
+                                    : `${delta > 0 ? '+' : ''}${fmtCurrency(delta, accCur)}`}
+                                </span>
+                              </div>
+                            );
+                          })()}
+                          {isFlagged && (
+                            <button
+                              type="button"
+                              onClick={() => toggleFlag(acc.id, selectedMonth)}
+                              className="mt-1.5 w-full py-1 px-2 bg-[#E8F5E9] hover:bg-[#C8E6C9] text-[#2E7D32] border border-[#A5D6A7] rounded-lg text-[10px] font-bold transition cursor-pointer"
+                            >
+                              ✓ אשר ללא שינוי
+                            </button>
+                          )}
                         </div>
 
                         {/* Action buttons */}
@@ -813,6 +866,35 @@ export default function DataEntryModule({
                                 </span>
                               </div>
                             )}
+                            {prevMonth && acc.balances?.[prevMonth] !== undefined && (() => {
+                              const curVal = parseFloat(acc.balances?.[selectedMonth]) || 0;
+                              const prevVal = parseFloat(acc.balances?.[prevMonth]) || 0;
+                              const delta = curVal - prevVal;
+                              const accCur = normalizeCurrencyCode(acc.currency);
+                              return (
+                                <div className="mt-1 text-[10px] text-stone-500 flex items-center justify-between gap-1">
+                                  <span>חודש קודם ({prevMonth}): <strong className="privacy-blur">{fmtCurrency(prevVal, accCur, isPrivacyMode)}</strong></span>
+                                  <span className={`font-bold privacy-blur ${
+                                    delta === 0 ? 'text-stone-500' : (isLiabilityGroup ? delta < 0 : delta > 0) ? 'text-[#2E7D32]' : 'text-[#C62828]'
+                                  }`}>
+                                    {isPrivacyMode
+                                      ? '••••'
+                                      : delta === 0
+                                      ? 'ללא שינוי'
+                                      : `${delta > 0 ? '+' : ''}${fmtCurrency(delta, accCur)}`}
+                                  </span>
+                                </div>
+                              );
+                            })()}
+                            {isFlagged && (
+                              <button
+                                type="button"
+                                onClick={() => toggleFlag(acc.id, selectedMonth)}
+                                className="mt-1.5 w-full py-1.5 px-2 bg-[#E8F5E9] hover:bg-[#C8E6C9] text-[#2E7D32] border border-[#A5D6A7] rounded-lg text-xs font-bold transition cursor-pointer"
+                              >
+                                ✓ אשר ללא שינוי
+                              </button>
+                            )}
                           </div>
                         </div>
 
@@ -872,8 +954,55 @@ export default function DataEntryModule({
           >
             <h3 className="text-lg font-bold text-stone-900">פתיחת חודש חדש במערכת</h3>
             <p className="text-xs text-stone-600 leading-relaxed">
-              הכנס את תאריך החודש החדש (תבנית MM/YYYY). היתרות הראשוניות יועתקו אוטומטית מנתוני החודש הקודם (<strong>{latestMonth}</strong>).
+              בחר או הזן את תאריך החודש החדש (תבנית MM/YYYY). היתרות הראשוניות יועתקו אוטומטית מהחודש הקודם (<strong>{latestMonth}</strong>).
             </p>
+
+            {/* Quick Month + Year Picker synced with text input */}
+            {(() => {
+              const parts = newMonthInput.match(/^(\d{2})\/(\d{4})$/);
+              const curMM = parts ? parts[1] : '01';
+              const curYYYY = parts ? parts[2] : String(new Date().getFullYear());
+              const baseYear = new Date().getFullYear();
+              const yearOptions = Array.from({ length: 11 }, (_, i) => String(baseYear - 3 + i));
+              return (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[11px] text-stone-600 font-bold block mb-1">חודש:</label>
+                    <select
+                      aria-label="בחר חודש"
+                      data-privacy-exempt="true"
+                      value={curMM}
+                      onChange={(e) => {
+                        setNewMonthInput(`${e.target.value}/${curYYYY}`);
+                        if (newMonthError) setNewMonthError('');
+                      }}
+                      className="w-full bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 text-xs font-bold rounded-xl px-3 py-2 outline-none focus:border-[#4A90E2]"
+                    >
+                      {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map(mm => (
+                        <option key={mm} value={mm}>{mm}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-stone-600 font-bold block mb-1">שנה:</label>
+                    <select
+                      aria-label="בחר שנה"
+                      data-privacy-exempt="true"
+                      value={yearOptions.includes(curYYYY) ? curYYYY : yearOptions[3]}
+                      onChange={(e) => {
+                        setNewMonthInput(`${curMM}/${e.target.value}`);
+                        if (newMonthError) setNewMonthError('');
+                      }}
+                      className="w-full bg-[#FAF7F2] border border-[#DDD6CA] text-stone-900 text-xs font-bold rounded-xl px-3 py-2 outline-none focus:border-[#4A90E2]"
+                    >
+                      {yearOptions.map(yr => (
+                        <option key={yr} value={yr}>{yr}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div>
               <label className="text-xs text-stone-600 font-bold block mb-1">שם/תאריך החודש החדש:</label>
@@ -892,6 +1021,21 @@ export default function DataEntryModule({
                 <p className="text-[11px] font-bold text-[#C62828] mt-1.5">{newMonthError}</p>
               )}
             </div>
+
+            <label className="flex items-start gap-2.5 bg-amber-50/70 border border-amber-200 rounded-xl p-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={flagAllOnNewMonth}
+                onChange={(e) => setFlagAllOnNewMonth(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[#2E7D32] cursor-pointer"
+              />
+              <span className="text-xs text-amber-950 leading-snug">
+                <strong className="block">סמן אוטומטית את כל החשבונות כדורשים עדכון (🚩)</strong>
+                <span className="text-[11px] text-amber-800">
+                  מומלץ לסגירת חודש מהירה — מאפשר לעבור חשבון-חשבון ולסמן מה עודכן.
+                </span>
+              </span>
+            </label>
 
             <div className="flex gap-2 pt-2">
               <button
