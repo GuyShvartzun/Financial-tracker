@@ -596,3 +596,106 @@ html.dark, body.dark {
   fill: #64748B !important;
 }
 
+/* =========================================================================
+   Print / Executive PDF Report Stylesheet
+   ========================================================================= */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  html.dark,
+  body.dark {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: #1C1917 !important;
+    overflow: visible !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print,
+  aside,
+  nav,
+  header:not(.print-section) {
+    display: none !important;
+  }
+
+  .print-main-wrapper {
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-main-wrapper main {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-report-root,
+  .dark .print-report-root {
+    background: #FFFFFF !important;
+    color: #1C1917 !important;
+    width: 100% !important;
+  }
+
+  .dark .print-report-root [class*="bg-"] {
+    background-color: #FAFAF9 !important;
+  }
+
+  .dark .print-report-root thead tr {
+    background-color: #F5F5F4 !important;
+  }
+
+  .dark .print-report-root,
+  .dark .print-report-root td,
+  .dark .print-report-root th,
+  .dark .print-report-root h1,
+  .dark .print-report-root h2,
+  .dark .print-report-root p,
+  .dark .print-report-root span,
+  .dark .print-report-root strong {
+    color: #1C1917 !important;
+  }
+
+  .dark .print-report-root [class*="text-[#2E7D32]"] {
+    color: #2E7D32 !important;
+  }
+
+  .dark .print-report-root [class*="text-[#1565C0]"] {
+    color: #1565C0 !important;
+  }
+
+  .dark .print-report-root [class*="text-[#6A1B9A]"] {
+    color: #6A1B9A !important;
+  }
+
+  .dark .print-report-root [class*="text-[#C62828]"] {
+    color: #C62828 !important;
+  }
+
+  .dark .print-report-root [class*="border-"] {
+    border-color: #D6D3D1 !important;
+  }
+
+  .print-section,
+  .print-report-root tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+

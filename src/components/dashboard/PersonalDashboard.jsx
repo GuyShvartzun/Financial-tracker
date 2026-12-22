@@ -3,6 +3,7 @@ import { Wallet } from 'lucide-react';
 import MetricCards from './MetricCards';
 import GrowthSummaryCards from './GrowthSummaryCards';
 import EmergencyFundCard from './EmergencyFundCard';
+import GoalsCard from './GoalsCard';
 import DemographicBox from './DemographicBox';
 import DonutDistributionChart from '../charts/DonutDistributionChart';
 import PersonalGrowthLineChart from '../charts/PersonalGrowthLineChart';
@@ -22,6 +23,8 @@ export default function PersonalDashboard({
   isSingleMember = false,
   roomStats,
   budgetTotals,
+  goals = [],
+  onUpdateGoals,
   activeUserId = '',
   isPrivacyMode: propPrivacy,
   roomCurrency = 'ILS',
@@ -179,6 +182,25 @@ export default function PersonalDashboard({
           )}
         </div>
       </div>
+
+      {isSingleMember && roomStats && (
+        <GoalsCard
+          goals={goals}
+          onUpdateGoals={onUpdateGoals}
+          metrics={{
+            netWorth: roomStats.netWorth,
+            liquid: roomStats.liquid,
+            short: roomStats.shortTermAssets,
+            nonLiquid: roomStats.nonLiquid
+          }}
+          growthRates={{
+            avgMonthlyTotalGrowth: roomStats.avgMonthlyTotalGrowth,
+            avgMonthlyLiquidGrowth: roomStats.avgMonthlyLiquidGrowth
+          }}
+          isPrivacyMode={isPrivacyMode}
+          currency={roomCurrency}
+        />
+      )}
 
       {isSingleMember && budgetTotals && roomStats && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
