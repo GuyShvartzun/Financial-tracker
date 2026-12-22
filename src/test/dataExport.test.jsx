@@ -321,9 +321,9 @@ describe('DataExport Comprehensive Suite (Full-State Backup & Unified Templates)
 
       // 6. Cloud sync functions called
       expect(mockSyncAccount).toHaveBeenCalled();
-      expect(mockSyncBudget).toHaveBeenCalledWith(sampleBudget);
-      expect(mockSyncMonths).toHaveBeenCalledWith(['08/2026', '09/2026']);
-      expect(mockSyncCalculators).toHaveBeenCalledWith(sampleCalculators);
+      expect(mockSyncBudget).toHaveBeenCalledWith(sampleBudget, expect.anything());
+      expect(mockSyncMonths).toHaveBeenCalledWith(['08/2026', '09/2026'], expect.anything());
+      expect(mockSyncCalculators).toHaveBeenCalledWith(sampleCalculators, expect.anything());
       expect(mockSyncTasks).toHaveBeenCalled();
     });
   });
@@ -490,5 +490,57 @@ describe('DataExport Comprehensive Suite (Full-State Backup & Unified Templates)
     const tasksData = XLSX.utils.sheet_to_json(wb.Sheets['משימות פיננסיות']);
     expect(tasksData[0]['מזהה ייחודי']).toBe('t_1');
     expect(tasksData[0]['כותרת המשימה']).toBe('הוזלת דמי ניהול בפנסיה');
+  });
+
+  it('never deletes re-imported account IDs during restore (prevents delete/write race condition)', async () => {
+    render(
+      <DataExport
+        accounts={sampleAccounts}
+        budget={sampleBudget}
+        monthsList={['08/2026', '09/2026']}
+        users={sampleUsers}
+        syncAccountToCloud={mockSyncAccount}
+        deleteAccountFromCloud={mockDeleteAccount}
+        syncBudgetToCloud={mockSyncBudget}
+        syncMonthsToCloud={mockSyncMonths}
+        setAccounts={mockSetAccounts}
+        setBudget={mockSetBudget}
+        setMonthsList={mockSetMonthsList}
+        setSelectedPersonalUserId={mockSetSelectedPersonalUserId}
+        authUser={{ uid: 'u1' }}
+        calculatorsData={sampleCalculators}
+        setCalculatorsData={mockSetCalculatorsData}
+        syncCalculatorsToCloud={mockSyncCalculators}
+        tasks={sampleTasks}
+        setTasks={mockSetTasks}
+        syncTasksToCloud={mockSyncTasks}
+      />
+    );
+
+    // Re-import containing acc_1 (same ID as existing) and dropping acc_2
+    const reimportPayload = {
+      version: '2.0',
+      monthsList: ['08/2026', '09/2026'],
+      accounts: [sampleAccounts[0]],
+      budget: sampleBudget
+    };
+
+    const file = new File([JSON.stringify(reimportPayload)], 'reimport.json', { type: 'application/json' });
+    const fileInput = document.getElementById('data-file-upload');
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByText('שלב מיפוי משתמשים לייבוא')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /אשר ייבוא ושיוך נתונים/i }));
+
+    await waitFor(() => {
+      expect(mockSyncAccount).toHaveBeenCalled();
+    });
+
+    // Only stale acc_2 should be deleted; acc_1 must NOT be deleted
+    expect(mockDeleteAccount).toHaveBeenCalledTimes(1);
+    expect(mockDeleteAccount).toHaveBeenCalledWith('acc_2', expect.anything());
   });
 });

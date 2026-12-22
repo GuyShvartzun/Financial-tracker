@@ -1,11 +1,13 @@
 // Service Worker for Financial Tracker PWA
-const CACHE_NAME = 'fin-tracker-shell-v1';
+const CACHE_NAME = 'fin-tracker-shell-v2';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icons/favicon.svg'
+  './icons/favicon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
 ];
 
 // Install: precache app shell
@@ -63,7 +65,7 @@ self.addEventListener('fetch', (event) => {
               cache.put(event.request, networkResponse.clone());
             }
             return networkResponse;
-          }).catch(() => cached);
+          }).catch(() => cached || new Response('', { status: 503, statusText: 'Offline' }));
           return cached || fetchPromise;
         });
       })
@@ -75,31 +77,44 @@ self.addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(() => {
-        return caches.match('./index.html');
+        return caches.match('./index.html').then(
+          (cached) => cached || new Response('Offline', { status: 503, statusText: 'Offline' })
+        );
       })
     );
     return;
   }
 
-  // Other static assets
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).then((networkResponse) => {
-        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+  // Other static assets: Network-first for unhashed files, Cache-first for Vite /assets/
+  const isHashedAsset = url.pathname.includes('/assets/');
+  if (isHashedAsset) {
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
+        return fetch(event.request).then((networkResponse) => {
+          if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+            return networkResponse;
+          }
+          const responseToCache = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
           return networkResponse;
-        }
+        }).catch(() => new Response('', { status: 503, statusText: 'Offline' }));
+      })
+    );
+    return;
+  }
+
+  event.respondWith(
+    fetch(event.request).then((networkResponse) => {
+      if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
         const responseToCache = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseToCache);
-        });
-        return networkResponse;
-      }).catch(() => {
-        // Offline fallback
-        return null;
-      });
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
+      }
+      return networkResponse;
+    }).catch(() => {
+      return caches.match(event.request).then(
+        (cached) => cached || new Response('', { status: 503, statusText: 'Offline' })
+      );
     })
   );
 });

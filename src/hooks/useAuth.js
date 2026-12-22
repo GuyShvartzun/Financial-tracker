@@ -6,18 +6,22 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { auth, db, googleProvider } from '../config/firebase';
+import { clearCryptoKeyCache } from '../utils/crypto';
 
 export function useAuth() {
   const [authUser, setAuthUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
+    let isMounted = true;
     if (!auth) {
       setAuthLoading(false);
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (!isMounted) return;
+
       if (user && user.email) {
         const userData = {
           uid: user.uid,
@@ -27,26 +31,31 @@ export function useAuth() {
           lastLogin: new Date().toISOString()
         };
         setAuthUser(userData);
+        setAuthLoading(false);
 
-        // Save / update in Firestore users/{user.uid}
+        // Save / update in Firestore asynchronously without blocking initial load
         if (db) {
-          try {
-            await setDoc(doc(db, 'users', user.uid), userData, { merge: true });
-          } catch (err) {
+          setDoc(doc(db, 'users', user.uid), userData, { merge: true }).catch((err) => {
             console.warn("User profile sync notice:", err);
-          }
+          });
         }
       } else {
+        clearCryptoKeyCache();
         setAuthUser(null);
+        setAuthLoading(false);
       }
-      setAuthLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
   }, []);
 
   const loginWithGoogle = useCallback(async () => {
-    if (!auth) return;
+    if (!auth) {
+      throw new Error('שירות ההתחברות אינו זמין כרגע. נא לרענן את העמוד.');
+    }
     try { 
       await signInWithPopup(auth, googleProvider); 
     } catch (error) {
@@ -56,6 +65,7 @@ export function useAuth() {
   }, []);
 
   const logoutGoogle = useCallback(async () => {
+    clearCryptoKeyCache();
     if (!auth) return;
     try { 
       await signOut(auth); 

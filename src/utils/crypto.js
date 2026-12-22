@@ -37,7 +37,15 @@ export function base64ToBytes(base64) {
 }
 
 /**
+ * Clears all cached cryptographic keys from memory (call on logout).
+ */
+export function clearCryptoKeyCache() {
+  keyCache.clear();
+}
+
+/**
  * Derives a CryptoKey using PBKDF2 with SHA-256 and 100,000 iterations.
+ * Caches in-flight Promises to avoid redundant parallel PBKDF2 derivations.
  */
 export async function deriveKeyFromSecret(secret, saltString) {
   const cacheKey = `${secret}:::${saltString}`;
@@ -50,30 +58,35 @@ export async function deriveKeyFromSecret(secret, saltString) {
     throw new Error('Web Crypto API is not supported in this environment.');
   }
 
-  const enc = new TextEncoder();
-  const rawKey = await cryptoObj.subtle.importKey(
-    'raw',
-    enc.encode(secret),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveKey']
-  );
+  const derivationPromise = (async () => {
+    const enc = new TextEncoder();
+    const rawKey = await cryptoObj.subtle.importKey(
+      'raw',
+      enc.encode(secret),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
 
-  const derivedKey = await cryptoObj.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: enc.encode(`fin_salt_${saltString}`),
-      iterations: 100000,
-      hash: 'SHA-256'
-    },
-    rawKey,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt']
-  );
+    return cryptoObj.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: enc.encode(`fin_salt_${saltString}`),
+        iterations: 100000,
+        hash: 'SHA-256'
+      },
+      rawKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  })().catch((err) => {
+    keyCache.delete(cacheKey);
+    throw err;
+  });
 
-  keyCache.set(cacheKey, derivedKey);
-  return derivedKey;
+  keyCache.set(cacheKey, derivationPromise);
+  return derivationPromise;
 }
 
 /**

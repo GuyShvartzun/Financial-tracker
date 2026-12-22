@@ -18,9 +18,9 @@ export async function deleteRoomFromFirestore(roomId) {
     console.warn('Notice while deleting room accounts:', err);
   }
 
-  // 2. Delete settings documents (budget, months, calculators)
+  // 2. Delete settings documents (budget, months, calculators, tasks)
   try {
-    const settingsDocs = ['budget', 'months', 'calculators'];
+    const settingsDocs = ['budget', 'months', 'calculators', 'tasks'];
     const deleteSettingsPromises = settingsDocs.map(docName => 
       deleteDoc(doc(db, 'rooms', roomId, 'settings', docName)).catch(() => {})
     );
