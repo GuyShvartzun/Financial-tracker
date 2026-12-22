@@ -112,15 +112,15 @@ export default function AdvancedFIRECalculator({
   const sensitivityData = useMemo(() => calculateFireSensitivity(userFireData), [userFireData]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-full overflow-hidden">
       {/* Header and User Profile Selection */}
-      <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-4 sm:p-6 rounded-2xl shadow-xs space-y-5 font-sans">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D8] pb-4">
-          <div className="flex items-center gap-2.5">
+      <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-3.5 sm:p-6 rounded-2xl shadow-xs space-y-5 font-sans max-w-full overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D8] pb-4 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#FFF3E0] text-[#E65100] border border-[#FFE0B2] flex items-center justify-center shrink-0 shadow-xs">
               <Flame className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-lg sm:text-xl font-bold text-stone-900">מחשבון עצמאות כלכלית</h3>
               <p className="text-xs text-stone-500 mt-0.5">
                 חישוב היעד ומשך הזמן הנדרש להשגת עצמאות כלכלית ופרישה
@@ -129,12 +129,12 @@ export default function AdvancedFIRECalculator({
           </div>
 
           {/* User profile selection buttons with Shared Capital */}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 min-w-0">
             {!isSingleUser && (
               <button
                 type="button"
                 onClick={() => handleSwitchUser('shared', false)}
-                className={`py-2 px-3.5 font-bold text-xs rounded-xl border transition shadow-xs cursor-pointer ${
+                className={`py-2 px-3.5 font-bold text-xs rounded-xl border transition shadow-xs cursor-pointer max-w-full break-words ${
                   activeFireUser === 'shared'
                     ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]'
                     : 'bg-[#FAF7F2] hover:bg-[#F2ECE1] text-stone-700 border-[#DDD6CA]'
@@ -153,7 +153,7 @@ export default function AdvancedFIRECalculator({
                   key={memberUid}
                   type="button"
                   onClick={() => handleSwitchUser(memberUid, isSingleUser)}
-                  className={`py-2 px-3.5 font-bold text-xs rounded-xl border transition shadow-xs cursor-pointer ${
+                  className={`py-2 px-3.5 font-bold text-xs rounded-xl border transition shadow-xs cursor-pointer max-w-full break-words ${
                     isActive 
                     ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]' 
                     : 'bg-[#FAF7F2] hover:bg-[#F2ECE1] text-stone-700 border-[#DDD6CA]'
@@ -170,9 +170,9 @@ export default function AdvancedFIRECalculator({
         </div>
 
         {/* Input Parameters Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div>
-            <div className="flex items-center justify-between mb-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 min-w-0">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
               <label className="text-xs text-stone-700 font-bold">הון התחלתי קיים (₪):</label>
               <button
                 type="button"
@@ -325,13 +325,13 @@ export default function AdvancedFIRECalculator({
       )}
 
       {/* Summary Cards with Real (discounted) Values & Nominal in Parentheses - 2 Structured Rows */}
-      <div className="space-y-4">
+      <div className="space-y-4 min-w-0">
         {/* Row 1: 2 Cards (Equal width on md+, stacked on mobile) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
           {/* Card 1: Time to FIRE */}
-          <div className="bg-[#FFFFFF] border border-[#C8E6C9] p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
+          <div className="bg-[#FFFFFF] border border-[#C8E6C9] p-4 sm:p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
             <span className="text-xs text-stone-500 font-bold block mb-1">זמן להגעה ליעד</span>
-            <div className="text-2xl sm:text-3xl font-black text-[#2E7D32] privacy-blur">
+            <div className="text-2xl sm:text-3xl font-black text-[#2E7D32] privacy-blur break-words">
               {isPrivacyMode
                 ? '•• שנים ו-•• ח׳'
                 : calcResults.isUnreachable
@@ -342,9 +342,9 @@ export default function AdvancedFIRECalculator({
           </div>
 
           {/* Card 2: Estimated Age */}
-          <div className="bg-[#FFFFFF] border border-[#BBDEFB] p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
+          <div className="bg-[#FFFFFF] border border-[#BBDEFB] p-4 sm:p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
             <span className="text-xs text-stone-500 font-bold block mb-1">גיל מוערך בפרישה</span>
-            <div className="text-2xl sm:text-3xl font-black text-[#1976D2] privacy-blur">
+            <div className="text-2xl sm:text-3xl font-black text-[#1976D2] privacy-blur break-words">
               {isPrivacyMode ? '••' : calcResults.isUnreachable ? '—' : calcResults.estimatedRetireAge}
             </div>
             <span className="text-[11px] text-stone-400 block mt-1">
@@ -354,36 +354,36 @@ export default function AdvancedFIRECalculator({
         </div>
 
         {/* Row 2: 3 Cards (Equal width on md+, stacked on mobile) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-w-0">
           {/* Card 1: Required Capital (Real + Nominal) */}
-          <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
+          <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-4 sm:p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
             <span className="text-xs text-stone-500 font-bold block mb-1">קרן נדרשת נטו (בערכי היום)</span>
-            <div className="text-2xl sm:text-3xl font-black text-stone-900 privacy-blur">
+            <div className="text-2xl sm:text-3xl font-black text-stone-900 privacy-blur break-words">
               {fmt(calcResults.requiredCapitalReal)}
             </div>
-            <span className="text-[11px] text-stone-500 font-semibold block mt-1">
+            <span className="text-[11px] text-stone-500 font-semibold block mt-1 break-words">
               (נומינלי בפרישה: <span className="privacy-blur font-bold">{fmt(calcResults.requiredCapitalNominal)}</span>)
             </span>
           </div>
 
           {/* Card 2: Total Contributed (Real + Nominal) */}
-          <div className="bg-[#FFFFFF] border border-[#FFE0B2] p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
+          <div className="bg-[#FFFFFF] border border-[#FFE0B2] p-4 sm:p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
             <span className="text-xs text-stone-500 font-bold block mb-1">סה"כ יופקד מכיסך לאורך השנים</span>
-            <div className="text-2xl sm:text-3xl font-black text-[#E65100] privacy-blur">
+            <div className="text-2xl sm:text-3xl font-black text-[#E65100] privacy-blur break-words">
               {fmt(calcResults.totalContributedReal)}
             </div>
-            <span className="text-[11px] text-stone-500 font-semibold block mt-1">
+            <span className="text-[11px] text-stone-500 font-semibold block mt-1 break-words">
               (נומינלי: <span className="privacy-blur font-bold">{fmt(calcResults.totalContributedNominal)}</span>)
             </span>
           </div>
 
           {/* Card 3: Profit Generated (Real + Nominal) */}
-          <div className="bg-[#FFFFFF] border border-[#E1BEE7] p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
+          <div className="bg-[#FFFFFF] border border-[#E1BEE7] p-4 sm:p-5 rounded-2xl shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
             <span className="text-xs text-stone-500 font-bold block mb-1">סה"כ רווח נקי מריבית דריבית</span>
-            <div className="text-2xl sm:text-3xl font-black text-[#7B1FA2] privacy-blur">
+            <div className="text-2xl sm:text-3xl font-black text-[#7B1FA2] privacy-blur break-words">
               {fmt(calcResults.profitGeneratedReal)}
             </div>
-            <span className="text-[11px] text-stone-500 font-semibold block mt-1">
+            <span className="text-[11px] text-stone-500 font-semibold block mt-1 break-words">
               (נומינלי: <span className="privacy-blur font-bold">{fmt(calcResults.profitGeneratedNominal)}</span>)
             </span>
           </div>
@@ -391,13 +391,13 @@ export default function AdvancedFIRECalculator({
       </div>
 
       {/* Sensitivity Matrix */}
-      <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-5 sm:p-6 rounded-2xl shadow-xs space-y-4">
+      <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-3.5 sm:p-6 rounded-2xl shadow-xs space-y-4 max-w-full overflow-hidden">
         <div>
           <h3 className="text-base font-bold text-stone-900">מטריצת רגישות — זמן ליעד (שנים)</h3>
           <span className="text-[11px] text-stone-500 block mt-0.5">תשואת צבירה נומינלית × הפקדה חודשית</span>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="w-full overflow-x-auto">
           {(() => {
             const allVals = sensitivityData.matrix.flatMap(r => r.cells);
             const minV = allVals.length ? Math.min(...allVals) : 0;
@@ -405,19 +405,19 @@ export default function AdvancedFIRECalculator({
             const span = maxV - minV;
 
             return (
-              <table className="w-full text-xs text-center border-collapse">
+              <table className="w-full min-w-[420px] text-xs text-center border-collapse">
                 <thead>
                   <tr className="border-b border-[#E8E2D8] text-stone-600">
-                    <th className="py-2.5 px-3 text-right">תשואה \ הפקדה</th>
+                    <th className="py-2.5 px-3 text-right whitespace-nowrap">תשואה \ הפקדה</th>
                     {sensitivityData.deposits.map((d, idx) => (
-                      <th key={idx} className="py-2.5 px-3 privacy-blur">{fmt(d)}</th>
+                      <th key={idx} className="py-2.5 px-3 privacy-blur whitespace-nowrap">{fmt(d)}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E8E2D8]">
                   {sensitivityData.matrix.map((row, rIdx) => (
                     <tr key={rIdx} className="hover:bg-[#FAF7F2]">
-                      <td className="py-2.5 px-3 font-bold text-right text-stone-900 privacy-blur">{isPrivacyMode ? '•••%' : `${row.returnRate.toFixed(1)}%`}</td>
+                      <td className="py-2.5 px-3 font-bold text-right text-stone-900 privacy-blur whitespace-nowrap">{isPrivacyMode ? '•••%' : `${row.returnRate.toFixed(1)}%`}</td>
                       {row.cells.map((val, cIdx) => {
                         const ratio = span > 0 ? (val - minV) / span : 0;
                         let bgStyle = 'bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]';
@@ -447,15 +447,15 @@ export default function AdvancedFIRECalculator({
       </div>
 
       {/* Proof Table: First 3 Years in Retirement */}
-      <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-5 sm:p-6 rounded-2xl shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-[#E8E2D8] pb-3">
+      <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-3.5 sm:p-6 rounded-2xl shadow-xs space-y-4 max-w-full overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E2D8] pb-3">
           <div>
             <h3 className="text-base font-bold text-stone-900">הוכחת שימור הון פרישה בערכים נומינליים</h3>
             <span className="text-[11px] text-stone-500 block mt-0.5">בחינת 3 שנות המשיכה הראשונות בפרישה (מס רווח הון על הרווח הריאלי בלבד)</span>
           </div>
         </div>
 
-        <div className="bg-[#FAF7F2] p-4 rounded-xl border border-[#E8E2D8] text-xs text-stone-700 leading-relaxed space-y-2">
+        <div className="bg-[#FAF7F2] p-3.5 sm:p-4 rounded-xl border border-[#E8E2D8] text-xs text-stone-700 leading-relaxed space-y-2">
           <p>
             הטבלה מדגימה את שימור הקרן ב-3 השנים הראשונות בפרישה <strong>בערכים נומינליים</strong>, בהתחשב במס רווח הון של <span className="privacy-blur">{isPrivacyMode ? '••%' : `${userFireData.capitalGainsTax !== '' && userFireData.capitalGainsTax !== undefined ? userFireData.capitalGainsTax : 25}%`}</span> על הרווח הריאלי בלבד (שיעור מס אפקטיבי משוער על המשיכה: <strong className="privacy-blur">{isPrivacyMode ? '••%' : `${calcResults.effectiveTaxRatePct}%`}</strong>).
             על מנת להבטיח משיכה נטו בכוח קנייה של <strong className="privacy-blur">{fmt(userFireData.desiredNetMonthlyWithdrawal || 0)} לחודש במונחי היום</strong>, משיכת הברוטו גדלה מדי שנה בשיעור האינפלציה (<span className="privacy-blur">{isPrivacyMode ? '••%' : `${(userFireData.annualInflation || 0)}%`}</span>).
@@ -465,31 +465,31 @@ export default function AdvancedFIRECalculator({
           </p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-right border-collapse">
+        <div className="w-full overflow-x-auto">
+          <table className="w-full min-w-[560px] text-xs text-right border-collapse">
             <thead>
               <tr className="border-b border-[#E8E2D8] text-stone-500">
-                <th className="py-2 px-2">שנה</th>
-                <th className="py-2 px-2">יתרת פתיחה נומינלית</th>
-                <th className="py-2 px-2">רווח מהשקעה נומינלי</th>
-                <th className="py-2 px-2">משיכה ברוטו (מוצמדת)</th>
-                <th className="py-2 px-2">מס במקור ששולם</th>
-                <th className="py-2 px-2">סה"כ נטו ביד לשנה</th>
-                <th className="py-2 px-2 text-left">יתרת סגירה נומינלית</th>
+                <th className="py-2 px-2 whitespace-nowrap">שנה</th>
+                <th className="py-2 px-2 whitespace-nowrap">יתרת פתיחה נומינלית</th>
+                <th className="py-2 px-2 whitespace-nowrap">רווח מהשקעה נומינלי</th>
+                <th className="py-2 px-2 whitespace-nowrap">משיכה ברוטו (מוצמדת)</th>
+                <th className="py-2 px-2 whitespace-nowrap">מס במקור ששולם</th>
+                <th className="py-2 px-2 whitespace-nowrap">סה"כ נטו ביד לשנה</th>
+                <th className="py-2 px-2 text-left whitespace-nowrap">יתרת סגירה נומינלית</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8E2D8]">
               {calcResults.proofTable.map(row => (
                 <tr key={row.year} className="hover:bg-[#FAF7F2]">
-                  <td className="py-3 px-2 font-bold text-stone-900">שנה <span className="privacy-blur">{isPrivacyMode ? '•' : row.year}</span> בפרישה</td>
-                  <td className="py-3 px-2 text-stone-700 privacy-blur">{fmt(row.openingNominal)}</td>
-                  <td className="py-3 px-2 text-[#2E7D32] font-black privacy-blur">{fmt(row.grossReturnNominal)}</td>
-                  <td className="py-3 px-2 text-stone-700 privacy-blur">{fmt(row.grossWithdrawalNominal)}</td>
-                  <td className="py-3 px-2 text-[#C62828] font-bold privacy-blur">({fmt(row.taxPaidNominal)})</td>
-                  <td className="py-3 px-2 text-[#1976D2] font-black privacy-blur">
+                  <td className="py-3 px-2 font-bold text-stone-900 whitespace-nowrap">שנה <span className="privacy-blur">{isPrivacyMode ? '•' : row.year}</span> בפרישה</td>
+                  <td className="py-3 px-2 text-stone-700 privacy-blur whitespace-nowrap">{fmt(row.openingNominal)}</td>
+                  <td className="py-3 px-2 text-[#2E7D32] font-black privacy-blur whitespace-nowrap">{fmt(row.grossReturnNominal)}</td>
+                  <td className="py-3 px-2 text-stone-700 privacy-blur whitespace-nowrap">{fmt(row.grossWithdrawalNominal)}</td>
+                  <td className="py-3 px-2 text-[#C62828] font-bold privacy-blur whitespace-nowrap">({fmt(row.taxPaidNominal)})</td>
+                  <td className="py-3 px-2 text-[#1976D2] font-black privacy-blur whitespace-nowrap">
                     {fmt(row.netHandNominal)}
                   </td>
-                  <td className="py-3 px-2 text-stone-900 font-black text-left privacy-blur">{fmt(row.closingNominal)}</td>
+                  <td className="py-3 px-2 text-stone-900 font-black text-left privacy-blur whitespace-nowrap">{fmt(row.closingNominal)}</td>
                 </tr>
               ))}
             </tbody>

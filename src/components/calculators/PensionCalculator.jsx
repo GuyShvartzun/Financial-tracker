@@ -94,19 +94,19 @@ export default function PensionCalculator({
   );
 
   return (
-    <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-4 sm:p-6 rounded-2xl space-y-6 shadow-xs font-sans">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D8] pb-4">
-        <div className="flex items-center gap-2.5">
+    <div className="bg-[#FFFFFF] border border-[#E8E2D8] p-3.5 sm:p-6 rounded-2xl space-y-6 shadow-xs font-sans max-w-full overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E2D8] pb-4 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-[#F3E5F5] text-[#7B1FA2] border border-[#E1BEE7] flex items-center justify-center shrink-0 shadow-xs">
             <Landmark className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-lg sm:text-xl font-bold text-stone-900">סימולטור פנסיוני</h3>
             <p className="text-xs text-stone-500 mt-0.5">חיזוי צבירה וקצבה פנסיונית לפי מסלולי השקעה</p>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 min-w-0">
           {users.map(member => {
             const memberUid = member.uid || member.id;
             const longBalance = memberLongMap[memberUid] || 0;
@@ -126,7 +126,7 @@ export default function PensionCalculator({
                     });
                   }
                 }}
-                className={`py-2 px-3.5 font-bold text-xs rounded-xl border transition shadow-xs cursor-pointer ${
+                className={`py-2 px-3.5 font-bold text-xs rounded-xl border transition shadow-xs cursor-pointer max-w-full break-words text-right ${
                   isActive 
                     ? 'bg-[#E8F5E9] text-[#2E7D32] border-[#C8E6C9]' 
                     : 'bg-[#FAF7F2] hover:bg-[#F2ECE1] text-stone-700 border-[#DDD6CA]'
@@ -144,11 +144,11 @@ export default function PensionCalculator({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <div className="flex items-center justify-between mb-1">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">
+        <div className="lg:col-span-2 space-y-5 min-w-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                 <label className="text-xs text-stone-700 font-bold">צבירה פנסיונית קיימת:</label>
                 <button
                   type="button"
@@ -164,67 +164,68 @@ export default function PensionCalculator({
                 step="any"
                 value={pensionData.balance ?? ''}
                 onChange={(e) => handlePensionChange('balance', e.target.value)}
-                className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 text-xs outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 text-xs outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="text-xs text-stone-700 font-bold block mb-1">הפקדה חודשית נוכחית (₪):</label>
               <input
                 type={isPrivacyMode ? "password" : "number"}
                 step="any"
                 value={pensionData.monthlyDeposit ?? ''}
                 onChange={(e) => handlePensionChange('monthlyDeposit', e.target.value)}
-                className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 text-xs outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 text-xs outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="text-xs text-stone-700 font-bold block mb-1">גיל נוכחי:</label>
               <input
                 type={isPrivacyMode ? "password" : "number"}
                 step="any"
                 value={pensionData.currentAge ?? ''}
                 onChange={(e) => handlePensionChange('currentAge', e.target.value)}
-                className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 text-xs outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 text-xs outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
               />
             </div>
 
-            <div>
+            <div className="min-w-0">
               <label className="text-xs text-stone-700 font-bold block mb-1">גיל פרישה מתוכנן:</label>
               <input
                 type={isPrivacyMode ? "password" : "number"}
                 step="any"
                 value={pensionData.retireAge ?? ''}
                 onChange={(e) => handlePensionChange('retireAge', e.target.value)}
-                className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 text-xs outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold rounded-xl p-2.5 text-xs outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
               />
             </div>
           </div>
 
-          <div className="bg-[#FAF7F2] p-4 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-3">
-            <div className="flex justify-between items-center">
+          <div className="bg-[#FAF7F2] p-3.5 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-3 min-w-0">
+            <div className="flex flex-wrap justify-between items-center gap-2">
               <label className="text-xs font-bold text-stone-800 block">בחר מסלול השקעה רשמי:</label>
-              <span className="text-[11px] text-[#7B1FA2] font-bold bg-[#F3E5F5] px-2 py-0.5 rounded border border-[#E1BEE7]">
+              <span className="text-[11px] text-[#7B1FA2] font-bold bg-[#F3E5F5] px-2 py-0.5 rounded border border-[#E1BEE7] shrink-0">
                 אופק זמן מחושב: <span className="privacy-blur">{isPrivacyMode ? '••' : remainingYears}</span> שנים
               </span>
             </div>
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
               {PENSION_TRACKS.map(track => {
                 const dynamicTrackReturn = getDynamicHistoricalReturn(track, remainingYears);
                 return (
                   <button
                     key={track.id}
+                    type="button"
                     onClick={() => handlePensionChange('trackId', track.id)}
-                    className={`p-3 rounded-xl border text-right transition flex flex-col justify-between cursor-pointer ${
+                    className={`p-3 rounded-xl border text-right transition flex flex-col justify-between cursor-pointer min-w-0 ${
                       pensionData.trackId === track.id ? 'bg-[#F3E5F5] border-[#BA68C8] shadow-xs' : 'bg-[#FFFFFF] border-[#E8E2D8] hover:bg-[#F2ECE1]'
                     }`}
                   >
-                    <div className="flex justify-between items-center w-full">
+                    <div className="flex flex-wrap justify-between items-center gap-1.5 w-full">
                       <span className="text-xs font-bold text-stone-900">{track.name}</span>
                       {track.id !== 'custom' && (
-                        <span className="text-[11px] font-black text-[#7B1FA2] bg-[#FFFFFF] px-2 py-0.5 rounded border border-[#E1BEE7] privacy-blur">
+                        <span className="text-[11px] font-black text-[#7B1FA2] bg-[#FFFFFF] px-2 py-0.5 rounded border border-[#E1BEE7] privacy-blur shrink-0">
                           ~{isPrivacyMode ? '•••%' : `${dynamicTrackReturn}%`} שנתי
                         </span>
                       )}
@@ -243,57 +244,57 @@ export default function PensionCalculator({
                   step="any"
                   value={pensionData.customReturnRate ?? ''}
                   onChange={(e) => handlePensionChange('customReturnRate', e.target.value)}
-                  className="w-36 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                  className="w-36 max-w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
                 />
               </div>
             )}
           </div>
 
-          <div className="bg-[#FAF7F2] p-4 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-3">
+          <div className="bg-[#FAF7F2] p-3.5 sm:p-5 rounded-2xl border border-[#E8E2D8] space-y-3 min-w-0">
             <span className="text-xs font-bold text-stone-800 block">דמי ניהול, אינפלציה ומקדמי קצבה:</span>
             
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs min-w-0">
+              <div className="min-w-0">
                 <label className="text-xs text-stone-700 font-bold block mb-1">דמי ניהול מהפקדה (%):</label>
                 <input
                   type={isPrivacyMode ? "password" : "number"}
                   step="any"
                   value={pensionData.managementFeeDeposit ?? ''}
                   onChange={(e) => handlePensionChange('managementFeeDeposit', e.target.value)}
-                  className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                  className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="text-xs text-stone-700 font-bold block mb-1">דמי ניהול מצבירה (%):</label>
                 <input
                   type={isPrivacyMode ? "password" : "number"}
                   step="any"
                   value={pensionData.managementFeeBalance ?? ''}
                   onChange={(e) => handlePensionChange('managementFeeBalance', e.target.value)}
-                  className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                  className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="text-xs text-stone-700 font-bold block mb-1">אינפלציה שנתית (%):</label>
                 <input
                   type={isPrivacyMode ? "password" : "number"}
                   step="any"
                   value={pensionData.annualInflationRate ?? ''}
                   onChange={(e) => handlePensionChange('annualInflationRate', e.target.value)}
-                  className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                  className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
                 />
               </div>
 
-              <div>
+              <div className="min-w-0">
                 <label className="text-xs text-stone-700 font-bold block mb-1">מקדם קצבה (200):</label>
                 <input
                   type={isPrivacyMode ? "password" : "number"}
                   step="any"
                   value={pensionData.annuityFactor ?? ''}
                   onChange={(e) => handlePensionChange('annuityFactor', e.target.value)}
-                  className="w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                  className="w-full min-w-0 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
                 />
               </div>
             </div>
@@ -305,32 +306,32 @@ export default function PensionCalculator({
                 step="any"
                 value={pensionData.annualDepositGrowth ?? ''}
                 onChange={(e) => handlePensionChange('annualDepositGrowth', e.target.value)}
-                className="w-36 bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
+                className="w-36 max-w-full bg-[#FFFFFF] border border-[#DDD6CA] text-stone-900 font-bold text-xs rounded-xl p-2.5 outline-none focus:border-[#2E7D32] focus:ring-1 focus:ring-[#2E7D32] transition privacy-blur"
               />
             </div>
           </div>
         </div>
 
-        <div className="bg-[#FAF7F2] p-5 sm:p-6 rounded-2xl border border-[#E8E2D8] flex flex-col justify-between space-y-6 shadow-xs">
-          <div className="space-y-4">
-            <div className="p-4 bg-[#FFFFFF] rounded-2xl border border-[#E1BEE7] space-y-1 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
+        <div className="bg-[#FAF7F2] p-4 sm:p-6 rounded-2xl border border-[#E8E2D8] flex flex-col justify-between space-y-6 shadow-xs min-w-0">
+          <div className="space-y-4 min-w-0">
+            <div className="p-4 bg-[#FFFFFF] rounded-2xl border border-[#E1BEE7] space-y-1 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
               <span className="text-xs text-stone-500 font-bold block">
                 צבירה משוערת בגיל פרישה (<span className="privacy-blur">{isPrivacyMode ? '••' : (pensionData.retireAge || 67)}</span>) בכוח קנייה של היום:
               </span>
-              <div className="text-3xl font-black text-[#7B1FA2] mt-1 tracking-tight privacy-blur">
+              <div className="text-2xl sm:text-3xl font-black text-[#7B1FA2] mt-1 tracking-tight privacy-blur break-words">
                 {fmt(pensionSimulationResult.finalRealBalance)}
               </div>
-              <div className="text-xs font-bold text-stone-500 mt-0.5">
+              <div className="text-xs font-bold text-stone-500 mt-0.5 break-words">
                 (סכום נומינלי: <span className="privacy-blur font-bold">{fmt(pensionSimulationResult.finalNominalBalance)}</span>)
               </div>
             </div>
 
-            <div className="p-4 bg-[#FFFFFF] rounded-2xl border border-[#C8E6C9] space-y-1 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
+            <div className="p-4 bg-[#FFFFFF] rounded-2xl border border-[#C8E6C9] space-y-1 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card min-w-0">
               <span className="text-xs text-stone-500 font-bold block">קצבה חודשית צפויה בפרישה (ברוטו, בכוח קנייה של היום):</span>
-              <div className="text-2xl font-black text-[#2E7D32] privacy-blur">
+              <div className="text-2xl font-black text-[#2E7D32] privacy-blur break-words">
                 {fmt(pensionSimulationResult.realMonthlyAnnuity)}
               </div>
-              <div className="text-xs font-bold text-stone-500 mt-0.5">
+              <div className="text-xs font-bold text-stone-500 mt-0.5 break-words">
                 (קצבה נומינלית ברוטו: <span className="privacy-blur font-bold">{fmt(pensionSimulationResult.nominalMonthlyAnnuity)}</span>)
               </div>
               <div className="text-[10px] text-stone-400 mt-1 font-bold">
@@ -339,15 +340,15 @@ export default function PensionCalculator({
             </div>
 
             <div className="space-y-2 text-xs border-t border-[#E8E2D8] pt-3">
-              <div className="flex justify-between text-stone-700">
+              <div className="flex flex-wrap justify-between gap-1 text-stone-700">
                 <span>תקופת חיסכון נותרת:</span>
                 <strong className="text-stone-900 privacy-blur">{isPrivacyMode ? '••' : pensionSimulationResult.years} שנים</strong>
               </div>
-              <div className="flex justify-between text-stone-700">
+              <div className="flex flex-wrap justify-between gap-1 text-stone-700">
                 <span>תשואה משוערת למסלול (<span className="privacy-blur">{isPrivacyMode ? '••' : remainingYears}</span> שנים):</span>
                 <strong className="text-[#7B1FA2] privacy-blur">{isPrivacyMode ? '•••%' : `${nominalReturnRate.toFixed(1)}%`}</strong>
               </div>
-              <div className="flex justify-between text-stone-700">
+              <div className="flex flex-wrap justify-between gap-1 text-stone-700">
                 <span>סה"כ הפקדות מצטברות:</span>
                 <div className="text-left">
                   <strong className="text-stone-900 privacy-blur">{fmt(pensionSimulationResult.totalRealDeposited)}</strong>
@@ -355,7 +356,7 @@ export default function PensionCalculator({
                 </div>
               </div>
               {pensionSimulationResult.totalFeeDragReal > 0 && (
-                <div className="flex justify-between text-stone-700">
+                <div className="flex flex-wrap justify-between gap-1 text-stone-700">
                   <span>עלות מצטברת של דמי ניהול (בערכי היום):</span>
                   <strong className="text-[#C62828] privacy-blur">-{fmt(pensionSimulationResult.totalFeeDragReal)}</strong>
                 </div>

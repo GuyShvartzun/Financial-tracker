@@ -3,6 +3,7 @@ import { Wallet, PlusCircle } from 'lucide-react';
 import { fmtILS, fmtCurrency, SUPPORTED_CURRENCIES, CURRENCY_LIST, normalizeCurrencyCode } from '../../utils/formatters';
 import { getNextMonth, DEFAULT_EXCHANGE_RATES, convertCurrency } from '../../utils/calculations';
 import { usePrivacy } from '../../context/PrivacyContext';
+import { useToast } from '../../context/ToastContext';
 
 export default function DataEntryModule({
   selectedMonth,
@@ -33,6 +34,7 @@ export default function DataEntryModule({
 }) {
   const { isPrivacyMode: contextPrivacy } = usePrivacy();
   const isPrivacyMode = propPrivacy ?? contextPrivacy;
+  const { showToast } = useToast();
   const [newMonthInput, setNewMonthInput] = useState('');
   const [newMonthError, setNewMonthError] = useState('');
   const [flagAllOnNewMonth, setFlagAllOnNewMonth] = useState(true);
@@ -166,6 +168,48 @@ export default function DataEntryModule({
     onAddNewMonth(val, { flagAll: flagAllOnNewMonth });
     setNewMonthInput('');
     setShowAddMonthModal(false);
+  };
+
+  const removeAccountFromMonthWithUndo = (acc) => {
+    if (!acc) return;
+    const prevSnapshot = {
+      ...acc,
+      balances: { ...(acc.balances || {}) },
+      ...(acc.flaggedMonths ? { flaggedMonths: { ...acc.flaggedMonths } } : {})
+    };
+    handleRemoveAccountFromMonth(acc.id, selectedMonth);
+    showToast(`החשבון "${acc.name}" הוסר מחודש ${selectedMonth}`, 'info', 6000, {
+      actionLabel: 'בטל',
+      onAction: () => {
+        if (typeof setAccounts === 'function') {
+          setAccounts(prev => prev.map(a => (a.id === prevSnapshot.id ? prevSnapshot : a)));
+        }
+        if (typeof syncAccountToCloud === 'function') {
+          syncAccountToCloud(prevSnapshot);
+        }
+      }
+    });
+  };
+
+  const deleteAccountCompletelyWithUndo = (acc) => {
+    if (!acc) return;
+    const prevSnapshot = {
+      ...acc,
+      balances: { ...(acc.balances || {}) },
+      ...(acc.flaggedMonths ? { flaggedMonths: { ...acc.flaggedMonths } } : {})
+    };
+    handleDeleteAccountCompletely(acc.id);
+    showToast(`החשבון "${acc.name}" נמחק`, 'info', 6000, {
+      actionLabel: 'בטל',
+      onAction: () => {
+        if (typeof setAccounts === 'function') {
+          setAccounts(prev => (prev.some(a => a.id === prevSnapshot.id) ? prev : [...prev, prevSnapshot]));
+        }
+        if (typeof syncAccountToCloud === 'function') {
+          syncAccountToCloud(prevSnapshot);
+        }
+      }
+    });
   };
 
   const accountGroups = [
@@ -702,7 +746,7 @@ export default function DataEntryModule({
                         <div className="flex items-center gap-1.5 mt-4">
                           <button
                             type="button"
-                            onClick={() => handleRemoveAccountFromMonth(acc.id, selectedMonth)}
+                            onClick={() => removeAccountFromMonthWithUndo(acc)}
                             className="px-2.5 py-1.5 bg-[#FFF3E0] hover:bg-[#FFE0B2] text-[#E65100] rounded-lg transition text-xs font-bold border border-[#FFCC80] cursor-pointer whitespace-nowrap"
                             title="הסר יתרה מחודש זה בלבד"
                           >
@@ -902,7 +946,7 @@ export default function DataEntryModule({
                         <div className="flex items-center gap-2 pt-2 border-t border-[#E8E2D8]">
                           <button
                             type="button"
-                            onClick={() => handleRemoveAccountFromMonth(acc.id, selectedMonth)}
+                            onClick={() => removeAccountFromMonthWithUndo(acc)}
                             className="flex-1 py-2 bg-[#FFF3E0] hover:bg-[#FFE0B2] text-[#E65100] rounded-lg transition text-xs font-bold border border-[#FFCC80] cursor-pointer text-center"
                           >
                             הסר מחודש {selectedMonth}
@@ -1116,7 +1160,7 @@ export default function DataEntryModule({
               <button
                 type="button"
                 onClick={() => {
-                  handleDeleteAccountCompletely(accountToDelete.id);
+                  deleteAccountCompletelyWithUndo(accountToDelete);
                   setAccountToDelete(null);
                 }}
                 className="flex-1 py-2.5 bg-[#EF5350] hover:bg-[#D32F2F] text-white font-bold text-xs rounded-xl transition cursor-pointer"
